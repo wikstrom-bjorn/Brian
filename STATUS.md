@@ -1,5 +1,9 @@
 # Brain — status
 
+## 2026-12-07 — GitHub remote integration
+
+The public repository `https://github.com/wikstrom-bjorn/Brian` was verified. It contained unrelated `main` history, so a merge with the local Brain history was started with the user's merge-commit choice. The README conflict was resolved in favor of the complete Brain documentation. Push pending until the merge commit is recorded and tests are rerun.
+
 ## 2026-12-07 — Nous-inspired memory stores
 
 Studied and adapted isolated concepts from Nous's `MemoryStore` and field provenance model. Brain now has SQLite-backed working memory, semantic-fact support counts, and procedural source/domain statistics. Episode ingestion updates bounded working memory and procedural counters. Consolidation derives repeated typed relations into semantic facts with support counts and evidence references, while term-derived candidates remain hypotheses.
