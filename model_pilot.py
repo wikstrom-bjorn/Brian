@@ -6,6 +6,7 @@ import json
 import os
 import time
 import urllib.request
+import urllib.error
 
 from brain import Brain
 
@@ -29,10 +30,24 @@ def ask_candidates(model: str = "gemma3:1b") -> list[dict]:
         data=payload,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        result = json.loads(response.read().decode("utf-8"))
-    parsed = json.loads(result["response"])
-    return [item for item in parsed.get("candidates", []) if isinstance(item, dict)]
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(request, timeout=180) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            parsed = json.loads(result["response"])
+            return [item for item in parsed.get("candidates", []) if isinstance(item, dict)]
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace").strip()
+            last_error = RuntimeError(
+                f"Ollama HTTP {exc.code} for model {model}: "
+                f"{detail or exc.reason}"
+            )
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            last_error = RuntimeError(f"Ollama/model response failed: {exc}")
+        if attempt == 0:
+            time.sleep(2)
+    raise RuntimeError(str(last_error or "Ollama request failed"))
 
 
 def builtin_sum(values: list[int]) -> int:

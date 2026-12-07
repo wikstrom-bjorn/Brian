@@ -38,6 +38,12 @@ Brain consequently recorded the candidate as `discarded`, not as a reusable proc
 
 Added `model_pilot.py` as a standard-library Ollama integration. It asks for JSON candidates, runs a correctness and held-out timing gate, writes a Brain experiment, and may promote or discard the candidate. Validation: 9/9 tests pass.
 
+## 2026-12-08 — Ollama HTTP 500 stabilization
+
+A prior pilot run reported `HTTPError: HTTP Error 500: Internal Server Error`. The server was subsequently available and `model_pilot.py` completed successfully with a correctly discarded candidate.
+
+The integration now retries once and raises a descriptive runtime error containing the model name and Ollama HTTP status/body instead of only exposing urllib traceback text. The 500 case has a focused unit test. Validation: 10/10 tests pass.
+
 ## 2026-12-07 — GitHub remote integration
 
 The public repository `https://github.com/wikstrom-bjorn/Brian` was verified. It contained unrelated `main` history, so it was merged with the local Brain history using an explicit merge commit. The README conflict was resolved in favor of the complete Brain documentation. The 6-test suite passes, and merge commit `ce35e77` was pushed to `origin/main`.

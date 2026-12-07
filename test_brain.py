@@ -1,9 +1,12 @@
 import tempfile
 import unittest
+import io
+import urllib.error
+from unittest.mock import patch
 from pathlib import Path
 
 from brain import Brain
-from model_pilot import builtin_sum, lambda_sum
+from model_pilot import ask_candidates, builtin_sum, lambda_sum
 
 
 class BrainTests(unittest.TestCase):
@@ -124,6 +127,15 @@ class BrainTests(unittest.TestCase):
  def test_local_model_pilot_candidate_preserves_behavior(self):
   values=list(range(1000))
   self.assertEqual(lambda_sum(values),builtin_sum(values))
+
+ def test_local_model_pilot_reports_http_500(self):
+  error=urllib.error.HTTPError(
+   'http://127.0.0.1:11434/api/generate',500,'Internal Server Error',
+   {},io.BytesIO(b'runner failed'),
+  )
+  with patch('model_pilot.urllib.request.urlopen',side_effect=error), patch('model_pilot.time.sleep'):
+   with self.assertRaisesRegex(RuntimeError,'Ollama HTTP 500'):
+    ask_candidates()
 
 
 if __name__=='__main__':
