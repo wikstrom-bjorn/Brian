@@ -7,3 +7,7 @@ Created a stdlib-only SQLite event/insight graph. Seeded one episode from the Bj
 **Limit:** The first cycle is a structural probe, not the full Nous TDA algorithm, not an LLM research loop, and not model training. The next step is an isolated adapter to Nous's existing bisociation implementation, then a bounded source-backed research run with human feedback. Runtime state is `data/brain.sqlite` and is ignored by git; the seed is reproducible with `python3 brain.py --db ./data/brain.sqlite seed`.
 
 Added an explicit `feedback` command: `confirmed`, `rejected`, or `candidate` updates the current insight status and appends a `human_feedback` event with the previous status and note. Feedback does not delete the original episode or links.
+
+## 2026-12-07 — Research Note 001 documented
+
+Added `docs/research-notes/2026-12-07-memory-as-dynamics.md`, consolidating the architectural hypothesis, research context, Nous reuse audit, prototype and cycle results, limitations, and next experiment sequence. The note records that the first two cycles each returned 10 τ=1.0 candidate pairs because all five seed domains had identical singleton H0/H1 proxy profiles; no synthesis or confirmation occurred. It distinguishes the runnable SQLite prototype from the not-yet-built LLM research loop and full Nous TDA adapter. Documentation commit follows.

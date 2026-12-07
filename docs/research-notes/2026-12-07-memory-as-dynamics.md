@@ -1,0 +1,97 @@
+# Brain Research Note 001 — Memory as Dynamics, Not a Store
+
+**Date:** 2026-12-07  
+**Status:** Exploratory prototype; no learning or performance claim established  
+**Project:** Brain  
+**Origin:** Discussion of *The Larynx Problem*, Nous, and human-inspired AI memory
+
+## Research question
+
+Can an AI system develop useful, traceable memory when it preserves experiences as episodes, forms reusable insight nodes from them, links those insights, and revises their standing through feedback over time?
+
+The motivating idea is that an episode, a database row, or a file can carry a memory trace, but is not by itself memory in the functional sense. Here, memory is provisionally operationalized as a persistent change caused by prior experience that can later be reactivated, revised, and shown to alter future system behavior. This is a research hypothesis, not a result.
+
+## Architectural proposal from the discussion
+
+1. **Episode:** preserve the source experience as a stable reference with an ID, timestamp, origin, and content. Do not replace it with its extracted insights.
+2. **Insight:** represent a reusable claim, question, hypothesis, decision, or rule as its own node. Give it a status and provenance; do not silently treat every extraction as fact.
+3. **Typed links:** state how insights relate: `supports`, `contradicts`, `derived_from`, `elaborates`, `requires`, `supersedes`, or `bisociates`. A link must point back to its source episode or evidence.
+4. **Feedback and revision:** confirmation, rejection, and correction change the current standing of an insight while preserving the original episode and an append-only event history.
+5. **Behavioral test:** the network counts as useful memory only if it changes performance on later, held-out tasks in a measurable way.
+
+The user proposed beginning with a single seed insight (“I am Björn; you are the beginning of an AI brain”), then giving the system a tightly scoped research task and observing how its knowledge and associations develop. A local computer could eventually provide an environment of observations, but the first experiment should use a bounded, selected corpus rather than crawl a whole home directory.
+
+## Relation to *The Larynx Problem*
+
+The project treats the language model as a language-producing resource and asks whether a separate, persistent cognitive substrate can supply continuity, epistemic state, and experience-dependent change. This preserves the paper's architectural motivation while leaving the empirical question open: a graph, event log, or biological analogy does not demonstrate cognition by itself.
+
+The working distinction is:
+
+- **Representation:** what traces and relations persist.
+- **Dynamics:** how experience activates, strengthens, revises, or suppresses those traces.
+- **Behavior:** whether those changes affect later decisions or problem solving.
+
+All three need to be observable in an experiment. A growing graph alone only demonstrates accumulation.
+
+## Research context reviewed on 2026-12-07
+
+Recent work supports investigating individual mechanisms, but does not establish a complete artificial brain:
+
+- Pan et al.'s CLS implementation separates fast episode-specific storage from slower consolidation into shared model weights. The eLife reviewed-preprint assessment describes the technical evidence as convincing while saying support for the biological parallels remains incomplete. [Reviewed preprint and assessment](https://elifesciences.org/reviewed-preprints/112891v1)
+- *Human-Inspired Memory Architecture for LLM Agents* proposes consolidation, forgetting, maturation, reconsolidation, entity graphs, and multi-cue retrieval. Its reported 97.2% retention precision and 58% store reduction apply to a repeated VS Code issue stream; on the reported LongMemEval M-tier at 200K tokens, accuracy was 70.1% versus 71.2% for raw retrieval, with overlapping confidence intervals. It is an arXiv preprint, and the results are task-bounded. [arXiv:2605.08538](https://arxiv.org/abs/2605.08538)
+- The 2025 episodic-memory review argues that episodic memory should be studied together with semantic memory and working memory, rather than as an isolated store. [Dong et al., *Trends in Cognitive Sciences*](https://doi.org/10.1016/j.tics.2025.06.016)
+- The November 2026 survey groups LLM memory work into nonparametric memory, parametric memory, and memory for agent evolution. It treats cognitive-science categories as conceptual vocabulary and evaluation as a separate cross-cutting layer. [Han et al., *Learning to Remember*](https://doi.org/10.1007/s44336-026-00044-1)
+
+These papers motivate mechanisms and evaluation questions; they do not show that combining those mechanisms yields human-like cognition.
+
+## What was implemented and run
+
+A first local prototype was created in `/home/bjorn/Work/Projects/Brain` using Python's standard library and SQLite. Runtime state is isolated at `data/brain.sqlite` and ignored by git.
+
+The seed stores one concise episode representing the discussion, one human seed insight, and four assistant-derived candidate insights:
+
+- episodic source and reusable insight are distinct;
+- feedback changes an insight's current standing while preserving history;
+- bisociation produces hypotheses, not evidence;
+- a bounded local environment could provide observations.
+
+Nine typed links make the seed and candidate structure traceable. The database uses an append-only `events` table for node creation, links, cycles, and feedback. The `feedback` CLI supports `confirmed`, `rejected`, and `candidate`; it updates current status and appends the previous and new status to the event history.
+
+**Actual run:** seed episode `ep-84573528fc`; first cycle `cycle-1ea96b1b4f`; follow-up cycle after adding feedback support `cycle-d7f5c1c118`. Each cycle found 10 possible cross-domain pairs, all at τ=1.0. Each of the five insight domains had one isolated node, so every domain profile was identical: H0 proxy 1, H1 proxy 0. This is a degenerate result: the score has no discriminative value for this seed. The cycle recorded hypotheses only; it generated no semantic bridge, wrote no synthesis as knowledge, and confirmed nothing.
+
+The prototype's H0/H1 values are simple graph-profile proxies using the same weighted similarity idea as Nous's TDA bridge score. They are **not** persistent-homology values computed from embeddings and are **not** the full Nous bisociation pipeline. A feedback transition from candidate to rejected was exercised in a throwaway scratch database; no candidate was marked rejected in the project database.
+
+## Reuse audit of Nous
+
+Useful components to study or adapt in isolation:
+
+- `src/nouse/field/surface.py`: SQLite/NetworkX graph, temporal validity, provenance classes, derived relation links, scopes, dormant concepts, and fast/slow relation-strength fields.
+- `src/nouse/memory/store.py`: episode capture, working memory, and consolidation. Its current episode store is separate JSONL and saves a text excerpt, so it is not yet a unified source-to-insight event model.
+- `src/nouse/field/bridge_finder.py`, `src/nouse/field/surface.py::bisociation_candidates`, and `src/nouse/tda/bridge.py`: candidate generation and TDA similarity; adapt only behind an isolated database boundary.
+- `src/nouse/kernel/brain.py`: residual `w/r/u` state as a possible later dynamics experiment; it is a separate implementation and is not integrated into the main field pipeline.
+
+Do not import the whole daemon, global workspace, limbic stack, visualization, or production graph into the first experiment. The Nous results ledger currently reports no complete, independently scored run establishing a general improvement over a bare model. The new project must test behavioral change rather than infer success from graph growth.
+
+## Limits and non-claims
+
+- This is a one-shot CLI prototype, not a continuously running agent.
+- It does not search the web, call an LLM, train model weights, or run a background computer crawl.
+- It does not yet accept arbitrary new episodes or insights through a general ingestion command; the current seed is a fixed bootstrap.
+- It does not yet use Nous's full embedding-TDA bisociation implementation.
+- No improvement in memory, reasoning, or task performance has been measured.
+- No MoE checkpoint was downloaded. MoE active-parameter count does not by itself determine the memory required for model weights; model choice should follow an isolated hardware and baseline evaluation.
+
+## Next experiment, in order
+
+1. Add general episode/insight ingestion and event-linked correction while keeping the source episode immutable.
+2. Build an isolated adapter to the exact Nous TDA candidate code; compare its output with the current proxy on non-degenerate, source-backed graph data.
+3. Gather a small, cited corpus across a few domains and let the model propose insights and bisociations, all marked as hypotheses until human or external evidence reviews them.
+4. Compare a fixed base model with and without the developed memory on held-out tasks. Record whether the memory changes future behavior, not just recall or graph size.
+5. Only after that, test model size or MoE as a separate variable. Do not conflate better model weights with memory-system learning.
+
+## Artifacts
+
+- First prototype commit: `b239d18` — create SQLite episode/insight graph.
+- First-cycle record commit: `cb87148` — document first run.
+- Feedback implementation commit: `820b73a` — append-only insight feedback.
+- Current prototype entry point: `brain.py`; project state: `STATUS.md`.
