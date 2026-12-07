@@ -9,9 +9,21 @@ python3 brain.py --db ./data/brain.sqlite seed
 python3 brain.py --db ./data/brain.sqlite cycle
 python3 brain.py --db ./data/brain.sqlite inspect
 python3 brain.py --db ./data/brain.sqlite feedback --node in-ID --status confirmed --note "Björn bekräftade"
+python3 brain.py --db ./data/brain.sqlite episode --label "Projektkälla" --body "Beskriv observationen" --domain project --provenance "lokal fil"
+python3 brain.py --db ./data/brain.sqlite recall --query "projekt minne" --limit 5
+python3 brain.py --db ./data/brain.sqlite consolidate
+python3 brain.py --db ./data/brain.sqlite benchmark
 ```
 
 Python standard library only. SQLite is the local ledger. The first cycle compares simple H0/H1 graph-profile proxies and records candidate domain pairs; it cannot confirm its own hypotheses. These proxies are deliberately marked as such and are not the full Nous embedding-TDA pipeline. The prototype is not a trained model and does not yet invoke an LLM.
+
+General episode and candidate insight ingestion is now available. `recall` uses bounded lexical overlap and is a baseline retriever, not a semantic memory system. `consolidate` creates hypotheses only when at least two episodes share a domain and recurring terms; it never rewrites source episodes. `benchmark` records a small retrieval probe count for the current database.
+
+Run the first regression suite with:
+
+```sh
+python3 -m unittest -v test_brain.py
+```
 
 ## Current experiment boundary
 

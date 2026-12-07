@@ -1,5 +1,13 @@
 # Brain — status
 
+## 2026-12-07 — first memory behavior tests
+
+Added general episode and insight ingestion, lexical recall, domain consolidation, and a small retrieval benchmark command. Consolidation requires at least two episodes in the same domain and repeated terms, and emits only candidate hypotheses derived from source links.
+
+First automated suite: 4 tests pass, covering source-preserving episode ingestion, feedback history, two-source consolidation, and rejection exclusion from recall. An isolated temporary database also passed 3/3 retrieval probes for database, provenance, and bisociation questions.
+
+**Limit:** recall is a lexical overlap baseline. Consolidation is term repetition, not model synthesis or independent evidence. The suite measures memory substrate behavior only; it does not establish improved AI task performance.
+
 ## 2026-12-07 — first isolated prototype
 
 Created a stdlib-only SQLite event/insight graph. Seeded one episode from the Björn/assistant discussion, one human seed insight and four assistant-derived candidate insights. Added traceable `contains_insight`, `elaborated_as`, `requires`, `constrains`, and `applies_to` edges. First cycle found 10 domain-pair hypotheses, all with τ=1.0 because the five domains are singleton, isolated nodes and therefore structurally indistinguishable under the simple H0/H1 proxy. This is a useful degenerate result: the score has no discriminative value at this scale. No synthesis was written and no candidate was confirmed.

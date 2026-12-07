@@ -35,6 +35,13 @@ All three need to be observable in an experiment. A growing graph alone only dem
 
 ## Research context reviewed on 2026-12-07
 
+Additional 2025–2026 preprint evidence reviewed on arXiv:
+
+- Pink et al.'s 2025 position paper identifies instance-specific context, temporal structure, contextual retrieval, single-shot learning, and interleaved experience as properties of episodic memory for long-term LLM agents. It is an abstract-level and full-abstract review, not an independently reproduced task result. [arXiv:2502.06975](https://arxiv.org/abs/2502.06975)
+- AriGraph proposes graph world models with episodic memory for agent learning. This supports separate event traces and structured reuse, but does not establish a universal memory architecture. [arXiv:2407.04363](https://arxiv.org/abs/2407.04363)
+- 2026 work on memory consolidation, forgetting, trustworthy updates and sleep-inspired replay suggests that lifecycle operations are as important as storage. Results are preprint and task-specific; they motivate explicit update, stale-data and conflict mechanisms in Brain. [Mela](https://arxiv.org/abs/2605.10537), [Learning to Forget](https://arxiv.org/abs/2603.14517), [TRUSTMEM](https://arxiv.org/abs/2606.25161), [FadeMem](https://arxiv.org/abs/2601.18642)
+- A 2026 agent-memory survey calls for persistent storage, retrieval, update, consolidation and dynamic lifecycle governance, consistent with treating the Brain project as a complete system lifecycle rather than a vector store. [arXiv:2606.24775](https://arxiv.org/abs/2606.24775)
+
 Recent work supports investigating individual mechanisms, but does not establish a complete artificial brain:
 
 - Pan et al.'s CLS implementation separates fast episode-specific storage from slower consolidation into shared model weights. The eLife reviewed-preprint assessment describes the technical evidence as convincing while saying support for the biological parallels remains incomplete. [Reviewed preprint and assessment](https://elifesciences.org/reviewed-preprints/112891v1)

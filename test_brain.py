@@ -1,0 +1,57 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from brain import Brain
+
+
+class BrainTests(unittest.TestCase):
+ def setUp(self):
+  self.tmp=tempfile.TemporaryDirectory()
+  self.db=Brain(str(Path(self.tmp.name)/'brain.sqlite'))
+ def tearDown(self):
+  self.db.close()
+  self.tmp.cleanup()
+
+ def test_episode_and_recall_preserve_source(self):
+  eid=self.db.episode('Projektminne','Projektet använder SQLite som lokalt eventledgerminne.','memory','test')
+  before=self.db.db.execute('SELECT body FROM nodes WHERE id=?',(eid,)).fetchone()[0]
+  hits=self.db.recall('SQLite lokalt minne',10)
+  self.assertIn(eid,hits)
+  after=self.db.db.execute('SELECT body FROM nodes WHERE id=?',(eid,)).fetchone()[0]
+  self.assertEqual(before,after)
+
+ def test_feedback_preserves_episode_and_records_history(self):
+  iid=self.db.insight('Minnesregel','Feedback får ändra aktuell status.','plasticity','test')
+  self.db.feedback(iid,'confirmed','Bekräftad i test')
+  node=self.db.db.execute('SELECT status FROM nodes WHERE id=?',(iid,)).fetchone()
+  event=self.db.db.execute(
+   "SELECT payload_json FROM events WHERE event_type='human_feedback' AND object_id=?",(iid,)
+  ).fetchone()
+  self.assertEqual(node['status'],'confirmed')
+  self.assertIn('"from": "candidate"',event['payload_json'])
+
+ def test_consolidation_creates_hypothesis_from_two_episodes(self):
+  a=self.db.episode('Första observationen','Projektet använder SQLite och återhämtning.','memory','test')
+  b=self.db.episode('Andra observationen','Projektet använder SQLite och konsolidering.','memory','test')
+  self.db.consolidate()
+  rows=self.db.db.execute(
+   "SELECT id FROM nodes WHERE kind='insight' AND status='candidate' AND domain='memory'"
+  ).fetchall()
+  self.assertTrue(rows)
+  for r in rows:
+   source_links=self.db.db.execute(
+    "SELECT COUNT(*) FROM edges WHERE dst=? AND src IN (?,?) AND relation='derived_from'",
+    (r['id'],a,b),
+   ).fetchone()[0]
+   self.assertGreaterEqual(source_links,2)
+
+ def test_rejected_insights_are_not_recalled(self):
+  iid=self.db.insight('Unik källa','Sällsyntpåstående123 ska inte återhämtas efter avslag.','test','test')
+  self.db.feedback(iid,'rejected','Avvisad i test')
+  hits=self.db.recall('Sällsyntpåstående123',10)
+  self.assertNotIn(iid,hits)
+
+
+if __name__=='__main__':
+ unittest.main()

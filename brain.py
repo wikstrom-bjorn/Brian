@@ -2,6 +2,8 @@
 """Tiny, append-only episodic/insight graph prototype. Python standard library only."""
 from __future__ import annotations
 import argparse, json, sqlite3, uuid
+import re
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -144,20 +146,145 @@ class Brain:
   for r in self.db.execute('SELECT src,relation,dst,status FROM edges ORDER BY created_at'):
    print(f"{r['src']} -[{r['relation']} / {r['status']}]-> {r['dst']}")
   print('\nEVENTS',self.db.execute('SELECT COUNT(*) FROM events').fetchone()[0])
+ def episode(self,label,body,domain='general',provenance='local_input'):
+  eid=self.node('episode',label,body,domain,'source',provenance)
+  self.db.commit()
+  print(f'Episode skapad: {eid}')
+  return eid
+ def insight(self,label,body,domain='general',provenance='local_input',status='candidate'):
+  if status not in {'human_seed','candidate','confirmed','rejected'}:
+   raise ValueError('status måste vara human_seed, candidate, confirmed eller rejected')
+  iid=self.node('insight',label,body,domain,status,provenance)
+  self.db.commit()
+  print(f'Insikt skapad: {iid}')
+  return iid
+ def recall(self,query,limit=5):
+  terms=set(re.findall(r"[^\W\d_]+",query.lower(),flags=re.UNICODE))
+  if not terms:
+   print('Recall hittade inga söktermer.')
+   return []
+  rows=self.db.execute("""
+   SELECT id,kind,label,body,domain,status,provenance,created_at
+   FROM nodes
+   WHERE kind IN ('episode','insight') AND status!='rejected'
+   ORDER BY created_at DESC
+  """).fetchall()
+  stop={'en','the','and','for','with','that','this','from','kan','ska','som','och','att','är','med','det','till','en','ett'}
+  terms-=stop
+  ranked=[]
+  for r in rows:
+   text=(r['label']+' '+r['body']).lower()
+   words=set(re.findall(r"[^\W\d_]+",text,flags=re.UNICODE))
+   overlap=len(terms & words)
+   if overlap:
+    score=overlap/(len(terms)+1)
+    ranked.append((score,r))
+  ranked.sort(key=lambda item:(-item[0],item[1]['created_at'],item[1]['id']))
+  results=ranked[:limit]
+  print(f'\nRECALL för "{query}" ({len(results)} träffar)')
+  for score,r in results:
+   print(f"{r['id']} [{r['kind']}; {r['status']}; {r['domain']}; score={score:.3f}] {r['label']}")
+  return [r['id'] for _,r in results]
+ def consolidate(self):
+  episodes=self.db.execute("""
+   SELECT id,label,body,domain FROM nodes
+   WHERE kind='episode' AND status='source' ORDER BY domain,created_at
+  """).fetchall()
+  by_domain={}
+  for ep in episodes: by_domain.setdefault(ep['domain'],[]).append(ep)
+  created=0
+  stop={'en','the','and','for','with','that','this','from','kan','ska','som','och','att','är','med','det','till','en','ett','ett','från','om','vid','den','ett'}
+  for domain,eps in sorted(by_domain.items()):
+   if len(eps)<2:
+    continue
+   counts=Counter()
+   ep_ids={ep['id'] for ep in eps}
+   for ep in eps:
+    words=re.findall(r"[^\W\d_]+", (ep['label']+' '+ep['body']).lower(), flags=re.UNICODE)
+    counts.update(set(w for w in words if len(w)>=4 and w not in stop))
+   themes=[word for word,count in counts.most_common(5) if count>=2]
+   if not themes:
+    continue
+   label=f'Repeated context in {domain}'
+   body='Recurring themes across source episodes: '+', '.join(themes)+'. This is a consolidation candidate, not independently verified fact.'
+   existing=self.db.execute("""
+    SELECT id FROM nodes WHERE kind='insight' AND label=? AND domain=? AND status='candidate'
+   """,(label,domain)).fetchone()
+   if existing:
+    iid=existing['id']
+   else:
+    iid=self.node('insight',label,body,domain,'candidate','brain_consolidation')
+    created+=1
+   for ep in eps:
+    exists=self.db.execute("""
+     SELECT 1 FROM edges WHERE src=? AND dst=? AND relation='derived_from'
+    """,(ep['id'],iid)).fetchone()
+    if not exists:
+     self.edge(ep['id'],iid,'derived_from','candidate',ep['id'],'Candidate produced only by repeated domain terms.')
+  ev_id=ident('consolidate')
+  self.event('consolidation_completed',ev_id,{'created_candidates':created,'domains':sorted(by_domain)})
+  self.db.commit()
+  print(f'Consolidation: {created} nya kandidatisikter skapade över {len(by_domain)} domäner.')
+ def benchmark(self):
+  probes=[
+   {'query':'Vilken databas använder Brain för lokalt minne','domain':'memory','expected':('brain.sqlite','SQLite')},
+   {'query':'Hur bevaras episodernas ursprung','domain':'provenance','expected':('provenance','ursprung')},
+   {'query':'Vad mäter den första bisociationscykeln','domain':'bisociation','expected':('H0','H1')},
+  ]
+  hits=0
+  for probe in probes:
+   terms=set(re.findall(r"[^\W\d_]+",probe['query'].lower(),flags=re.UNICODE))
+   rows=self.db.execute("""
+    SELECT id,label,body,domain,status FROM nodes
+    WHERE kind IN ('episode','insight') AND status!='rejected'
+   """).fetchall()
+   scored=[]
+   for r in rows:
+    words=set(re.findall(r"[^\W\d_]+",(r['label']+' '+r['body']).lower(),flags=re.UNICODE))
+    scored.append((len(terms & words),r))
+   scored.sort(key=lambda x:(-x[0],x[1]['id']))
+   top=scored[0][1] if scored else None
+   text=((top['label']+' '+top['body']).lower() if top else '')
+   passed=any(term.lower() in text for term in probe['expected'])
+   hits+=passed
+   print(('PASS' if passed else 'FAIL'),probe['query'],'->',top['id'] if top else 'ingen träff')
+  print(f'Brain retrieval benchmark: {hits}/{len(probes)} probes passed.')
+  ev_id=ident('benchmark')
+  self.event('benchmark_completed',ev_id,{'passed':hits,'total':len(probes),'baseline':'std_token_overlap'})
+  self.db.commit()
  def close(self): self.db.close()
 
 def main():
  p=argparse.ArgumentParser(description='Brain: episodic and insight graph prototype')
  p.add_argument('--db',default='./data/brain.sqlite')
- p.add_argument('command',choices=['seed','cycle','inspect','feedback'])
+ p.add_argument('command',choices=['seed','cycle','inspect','feedback','episode','insight','recall','consolidate','benchmark'])
  p.add_argument('--node',help='insight ID för feedback')
  p.add_argument('--status',choices=['confirmed','rejected','candidate'])
  p.add_argument('--note',default='')
+ p.add_argument('--label',default='')
+ p.add_argument('--body',default='')
+ p.add_argument('--domain',default='general')
+ p.add_argument('--provenance',default='local_input')
+ p.add_argument('--query',default='')
+ p.add_argument('--limit',type=int,default=5)
  a=p.parse_args(); b=Brain(a.db)
  try:
   if a.command=='feedback':
    if not a.node or not a.status: p.error('feedback kräver --node och --status')
    b.feedback(a.node,a.status,a.note)
+  elif a.command=='episode':
+   if not a.label or not a.body: p.error('episode kräver --label och --body')
+   b.episode(a.label,a.body,a.domain,a.provenance)
+  elif a.command=='insight':
+   if not a.label or not a.body: p.error('insight kräver --label och --body')
+   b.insight(a.label,a.body,a.domain,a.provenance,a.status or 'candidate')
+  elif a.command=='recall':
+   if not a.query: p.error('recall kräver --query')
+   b.recall(a.query,a.limit)
+  elif a.command=='consolidate':
+   b.consolidate()
+  elif a.command=='benchmark':
+   b.benchmark()
   else: getattr(b,a.command)()
  finally: b.close()
 if __name__=='__main__': main()
