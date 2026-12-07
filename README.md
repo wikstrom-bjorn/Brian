@@ -8,6 +8,7 @@ A small local research prototype for the hypothesis that memory is a persistent 
 python3 brain.py --db ./data/brain.sqlite seed
 python3 brain.py --db ./data/brain.sqlite cycle
 python3 brain.py --db ./data/brain.sqlite inspect
+python3 brain.py --db ./data/brain.sqlite feedback --node in-ID --status confirmed --note "Björn bekräftade"
 ```
 
 Python standard library only. SQLite is the local ledger. The first cycle compares simple H0/H1 graph-profile proxies and records candidate domain pairs; it cannot confirm its own hypotheses. These proxies are deliberately marked as such and are not the full Nous embedding-TDA pipeline. The prototype is not a trained model and does not yet invoke an LLM.

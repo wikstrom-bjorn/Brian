@@ -125,6 +125,16 @@ class Brain:
   print('Domänprofiler:',json.dumps(profiles,ensure_ascii=False,sort_keys=True))
   if candidates: print('Kandidater (hypoteser, inte fakta):',json.dumps(candidates[:5],ensure_ascii=False))
   print('Ingen syntes auto-bekräftades. H0/H1 är här grafproxyvärden; nästa steg är att koppla in Nous fulla embedding-TDA och extern evidens.')
+ def feedback(self,node_id,status,note=''):
+  if status not in {'confirmed','rejected','candidate'}: raise ValueError('status måste vara confirmed, rejected eller candidate')
+  row=self.db.execute("SELECT id,kind,status FROM nodes WHERE id=?",(node_id,)).fetchone()
+  if row is None: raise ValueError(f'okänd nod: {node_id}')
+  if row['kind']!='insight': raise ValueError('feedback gäller bara insiktsnoder')
+  old=row['status']
+  self.db.execute('UPDATE nodes SET status=? WHERE id=?',(status,node_id))
+  self.event('human_feedback',node_id,{'from':old,'to':status,'note':note})
+  self.db.commit()
+  print(f'{node_id}: {old} -> {status}; historik bevarad i events.')
  def inspect(self):
   for kind in ('episode','insight'):
    rows=self.db.execute('SELECT id,label,domain,status,provenance FROM nodes WHERE kind=? ORDER BY created_at',(kind,)).fetchall()
@@ -139,8 +149,15 @@ class Brain:
 def main():
  p=argparse.ArgumentParser(description='Brain: episodic and insight graph prototype')
  p.add_argument('--db',default='./data/brain.sqlite')
- p.add_argument('command',choices=['seed','cycle','inspect'])
+ p.add_argument('command',choices=['seed','cycle','inspect','feedback'])
+ p.add_argument('--node',help='insight ID för feedback')
+ p.add_argument('--status',choices=['confirmed','rejected','candidate'])
+ p.add_argument('--note',default='')
  a=p.parse_args(); b=Brain(a.db)
- try: getattr(b,a.command)()
+ try:
+  if a.command=='feedback':
+   if not a.node or not a.status: p.error('feedback kräver --node och --status')
+   b.feedback(a.node,a.status,a.note)
+  else: getattr(b,a.command)()
  finally: b.close()
 if __name__=='__main__': main()
