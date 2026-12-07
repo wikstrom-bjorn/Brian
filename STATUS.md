@@ -2,7 +2,7 @@
 
 ## 2026-12-07 — GitHub remote integration
 
-The public repository `https://github.com/wikstrom-bjorn/Brian` was verified. It contained unrelated `main` history, so a merge with the local Brain history was started with the user's merge-commit choice. The README conflict was resolved in favor of the complete Brain documentation. Push pending until the merge commit is recorded and tests are rerun.
+The public repository `https://github.com/wikstrom-bjorn/Brian` was verified. It contained unrelated `main` history, so it was merged with the local Brain history using an explicit merge commit. The README conflict was resolved in favor of the complete Brain documentation. The 6-test suite passes, and merge commit `ce35e77` was pushed to `origin/main`.
 
 ## 2026-12-07 — Nous-inspired memory stores
 
