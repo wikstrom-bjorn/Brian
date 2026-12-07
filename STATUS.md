@@ -22,6 +22,22 @@ The CLI now supports `experiment` and `procedures`, and memory audits include ex
 
 Validation: Python compilation passes; 8/8 unit tests pass. An isolated CLI pilot produced one verified Rust/CPU-hotspot procedure from one passing held-out test record. This proves the ledger loop, not cross-project generalization.
 
+## 2026-12-08 — first local-model pilot
+
+The local Ollama server and `gemma3:1b` are available. A first candidate request returned one valid JSON candidate: a lambda wrapper around `sum`, rather than the requested two candidates.
+
+Isolated benchmark against 2 million training values and a 2 million held-out range:
+
+- built-in `sum`: median 6.966 ms
+- lambda wrapper: median 7.017 ms
+- speedup: 0.993x
+- held-out correctness: passed
+- 5% performance gate: failed
+
+Brain consequently recorded the candidate as `discarded`, not as a reusable procedure. This is the intended first negative local-model result: candidate generation can be wrong and test evidence must dominate prose.
+
+Added `model_pilot.py` as a standard-library Ollama integration. It asks for JSON candidates, runs a correctness and held-out timing gate, writes a Brain experiment, and may promote or discard the candidate. Validation: 9/9 tests pass.
+
 ## 2026-12-07 — GitHub remote integration
 
 The public repository `https://github.com/wikstrom-bjorn/Brian` was verified. It contained unrelated `main` history, so it was merged with the local Brain history using an explicit merge commit. The README conflict was resolved in favor of the complete Brain documentation. The 6-test suite passes, and merge commit `ce35e77` was pushed to `origin/main`.

@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from brain import Brain
+from model_pilot import builtin_sum, lambda_sum
 
 
 class BrainTests(unittest.TestCase):
@@ -119,6 +120,10 @@ class BrainTests(unittest.TestCase):
   ).fetchone()
   self.assertEqual(node['status'],'discarded')
   self.assertIn('"passed": false',event['payload_json'])
+
+ def test_local_model_pilot_candidate_preserves_behavior(self):
+  values=list(range(1000))
+  self.assertEqual(lambda_sum(values),builtin_sum(values))
 
 
 if __name__=='__main__':

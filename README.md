@@ -15,6 +15,7 @@ python3 brain.py --db ./data/brain.sqlite consolidate
 python3 brain.py --db ./data/brain.sqlite benchmark
 python3 brain.py --db ./data/brain.sqlite experiment --episode ep-ID --candidate in-ID --passed true --tests '["unit","benchmark"]' --metrics '{"speedup":2.4}' --rationale "Tests passed"
 python3 brain.py --db ./data/brain.sqlite procedures
+python3 model_pilot.py
 ```
 
 Python standard library only. SQLite is the local ledger. The first cycle compares simple H0/H1 graph-profile proxies and records candidate domain pairs; it cannot confirm its own hypotheses. These proxies are deliberately marked as such and are not the full Nous embedding-TDA pipeline. The prototype is not a trained model and does not yet invoke an LLM.
