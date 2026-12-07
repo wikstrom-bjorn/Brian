@@ -30,14 +30,38 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS idx_edges_src ON edges(src);
 CREATE INDEX IF NOT EXISTS idx_edges_dst ON edges(dst);
 CREATE INDEX IF NOT EXISTS idx_nodes_domain ON nodes(domain);
+CREATE TABLE IF NOT EXISTS working_memory (
+ position INTEGER PRIMARY KEY,
+ episode_id TEXT NOT NULL REFERENCES nodes(id),
+ cue_text TEXT NOT NULL,
+ priority REAL NOT NULL DEFAULT 0.5,
+ added_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS semantic_facts (
+ fact_key TEXT PRIMARY KEY,
+ src TEXT NOT NULL,
+ relation TEXT NOT NULL,
+ tgt TEXT NOT NULL,
+ support_count INTEGER NOT NULL DEFAULT 1,
+ avg_evidence REAL NOT NULL DEFAULT 0.5,
+ evidence_refs_json TEXT NOT NULL,
+ first_seen TEXT NOT NULL,
+ last_seen TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS procedural_stats (
+ stat_key TEXT PRIMARY KEY,
+ stat_value TEXT NOT NULL,
+ updated_at TEXT NOT NULL
+);
 """
 
 class Brain:
- def __init__(self, path):
+ def __init__(self, path, working_capacity=80):
   self.path = Path(path).expanduser()
   self.path.parent.mkdir(parents=True, exist_ok=True)
   self.db = sqlite3.connect(self.path)
   self.db.row_factory = sqlite3.Row
+  self.working_capacity=max(10,int(working_capacity))
   self.db.executescript(SCHEMA)
   self.db.commit()
  def event(self, typ, oid, payload):
@@ -56,9 +80,9 @@ class Brain:
  def seed(self):
   if self.db.execute("SELECT 1 FROM nodes WHERE kind='episode' LIMIT 1").fetchone():
    print('Seed finns redan; ingen dublett skapad.'); return
-  ep=self.node('episode','Startdiskussion: hjärna, minne och Nous',
-   'Björn vill bygga en hjärna åt en modell. Utgångspunkten är att ett minne inte är en fil eller databasrad, utan ett beständigt spår som kan återaktiveras och förändra framtida tillstånd/beteende. En diskussion bevaras som episod; fristående insikter länkas till episoden och till varandra. Systemet kartlägger först en begränsad lokal värld, söker kunskap och bisociationer, och tar emot bekräftelse, förkastande eller korrigering. Nous är tidigare prototyp och källa till graf- och bisociationsidéer.',
-   'cognitive_architecture','source','Björn + samtalskontext, 2026-12-07')
+  ep=self.episode('Startdiskussion: hjärna, minne och Nous',
+   'Björn vill bygga en hjärna åt en modell. Brain lagrar detta lokalt i SQLite och en append-only event ledger. Utgångspunkten är att ett minne inte är en fil eller databasrad, utan ett beständigt spår som kan återaktiveras och förändra framtida tillstånd/beteende. Proveniens bevaras genom episodens ursprung och eventhistorik. En diskussion bevaras som episod; fristående insikter länkas till episoden och till varandra. Systemet kartlägger först en begränsad lokal värld, söker kunskap och bisociationer, och tar emot bekräftelse, förkastande eller korrigering. H0 och H1 används som strukturprofiler i den första bisociationscykeln. Nous är tidigare prototyp och källa till graf- och bisociationsidéer.',
+   'cognitive_architecture','Björn + samtalskontext, 2026-12-07')
   seed=self.node('insight','Startinsikt: minne som förändring',
    'En erfarenhet blir funktionellt minne när den lämnar ett spår som senare kan återaktiveras, omtolkas och påverka systemets beteende.',
    'memory_dynamics','human_seed','Björn: “Mitt namn är Björn och du är nu starten på en hjärna för AI.”; gemensam precisering i samtalet')
@@ -137,6 +161,26 @@ class Brain:
   self.event('human_feedback',node_id,{'from':old,'to':status,'note':note})
   self.db.commit()
   print(f'{node_id}: {old} -> {status}; historik bevarad i events.')
+ def _extract_cues(self,text,max_items=14):
+  stop={'en','the','and','for','with','that','this','from','kan','ska','som','och','att','är','med','det','till','ett','från','om','vid','den'}
+  cues=[]
+  seen=set()
+  for cue in re.findall(r"[^\W\d_]+",text.lower(),flags=re.UNICODE):
+   if len(cue)<4 or cue in stop or cue in seen:
+    continue
+   seen.add(cue); cues.append(cue)
+   if len(cues)>=max_items:
+    break
+  return cues
+ def _bump_procedural(self,key,dimension):
+  row=self.db.execute('SELECT stat_value FROM procedural_stats WHERE stat_key=?',(key,)).fetchone()
+  values=json.loads(row['stat_value']) if row else {}
+  values[dimension]=int(values.get(dimension,0))+1
+  self.db.execute(
+   'INSERT INTO procedural_stats(stat_key,stat_value,updated_at) VALUES(?,?,?) '
+   'ON CONFLICT(stat_key) DO UPDATE SET stat_value=excluded.stat_value,updated_at=excluded.updated_at',
+   (key,json.dumps(values,ensure_ascii=False,sort_keys=True),now()),
+  )
  def inspect(self):
   for kind in ('episode','insight'):
    rows=self.db.execute('SELECT id,label,domain,status,provenance FROM nodes WHERE kind=? ORDER BY created_at',(kind,)).fetchall()
@@ -148,6 +192,23 @@ class Brain:
   print('\nEVENTS',self.db.execute('SELECT COUNT(*) FROM events').fetchone()[0])
  def episode(self,label,body,domain='general',provenance='local_input'):
   eid=self.node('episode',label,body,domain,'source',provenance)
+  cues=self._extract_cues(label+' '+body)
+  self.db.execute('DELETE FROM working_memory WHERE episode_id=?',(eid,))
+  self.db.execute(
+   'INSERT INTO working_memory(position,episode_id,cue_text,priority,added_at) '
+   'VALUES((SELECT COALESCE(MAX(position),0)+1 FROM working_memory),?,?,?,?)',
+   (eid,' '.join(cues[:14]),0.5,now()),
+  )
+  count=self.db.execute('SELECT COUNT(*) FROM working_memory').fetchone()[0]
+  if count>self.working_capacity:
+   excess=count-self.working_capacity
+   self.db.execute(
+    'DELETE FROM working_memory WHERE position IN '
+    '(SELECT position FROM working_memory ORDER BY position ASC LIMIT ?)',
+    (excess,),
+   )
+  self._bump_procedural('source_counts',provenance)
+  self._bump_procedural('domain_counts',domain)
   self.db.commit()
   print(f'Episode skapad: {eid}')
   return eid
@@ -221,10 +282,58 @@ class Brain:
     """,(ep['id'],iid)).fetchone()
     if not exists:
      self.edge(ep['id'],iid,'derived_from','candidate',ep['id'],'Candidate produced only by repeated domain terms.')
+  relation_counts=Counter()
+  relation_refs={}
+  for e in self.db.execute("""
+   SELECT src,dst,relation,episode_id FROM edges
+   WHERE status!='rejected' AND relation!='derived_from'
+  """):
+   src=self.db.execute('SELECT label FROM nodes WHERE id=?',(e['src'],)).fetchone()
+   dst=self.db.execute('SELECT label FROM nodes WHERE id=?',(e['dst'],)).fetchone()
+   if not src or not dst:
+    continue
+   key=(src['label'],e['relation'],dst['label'])
+   relation_counts[key]+=1
+   relation_refs.setdefault(key,[]).append(e['episode_id'] or e['src'])
+  semantic_promotions=0
+  for (src,relation,tgt),support in relation_counts.items():
+   fact_key=f'{src}|{relation}|{tgt}'
+   evidence=min(1.0,0.35+0.15*support)
+   refs=sorted(set(r for r in relation_refs[(src,relation,tgt)] if r))
+   row=self.db.execute('SELECT support_count,avg_evidence FROM semantic_facts WHERE fact_key=?',(fact_key,)).fetchone()
+   if row:
+    old_support=row['support_count']; old_avg=row['avg_evidence']
+    new_support=old_support+support
+    avg=((old_avg*old_support)+(evidence*support))/new_support
+    self.db.execute("""
+     UPDATE semantic_facts SET support_count=?,avg_evidence=?,evidence_refs_json=?,last_seen=?
+     WHERE fact_key=?
+    """,(new_support,round(avg,4),json.dumps(refs[-20:],ensure_ascii=False),now(),fact_key))
+   else:
+    self.db.execute("""
+     INSERT INTO semantic_facts VALUES(?,?,?,?,?,?,?,?,?)
+    """,(fact_key,src,relation,tgt,support,evidence,json.dumps(refs[-20:],ensure_ascii=False),now(),now()))
+    semantic_promotions+=1
   ev_id=ident('consolidate')
-  self.event('consolidation_completed',ev_id,{'created_candidates':created,'domains':sorted(by_domain)})
+  self.event('consolidation_completed',ev_id,{
+    'created_candidates':created,
+    'semantic_promotions':semantic_promotions,
+    'domains':sorted(by_domain),
+  })
   self.db.commit()
-  print(f'Consolidation: {created} nya kandidatisikter skapade över {len(by_domain)} domäner.')
+  print(f'Consolidation: {created} nya kandidatisikter och {semantic_promotions} nya semantiska fakta.')
+ def memory_audit(self):
+  episodes=self.db.execute("SELECT COUNT(*) FROM nodes WHERE kind='episode'").fetchone()[0]
+  insights=self.db.execute("SELECT COUNT(*) FROM nodes WHERE kind='insight'").fetchone()[0]
+  working=self.db.execute("SELECT COUNT(*) FROM working_memory").fetchone()[0]
+  semantic=self.db.execute("SELECT COUNT(*) FROM semantic_facts").fetchone()[0]
+  procedural={}
+  for r in self.db.execute('SELECT stat_key,stat_value FROM procedural_stats'):
+   procedural[r['stat_key']]=json.loads(r['stat_value'])
+  print(json.dumps({
+  'episodes':episodes,'insights':insights,'working_items':working,
+  'semantic_facts':semantic,'procedural':procedural,
+  },ensure_ascii=False,sort_keys=True))
  def benchmark(self):
   probes=[
    {'query':'Vilken databas använder Brain för lokalt minne','domain':'memory','expected':('brain.sqlite','SQLite')},
@@ -257,7 +366,7 @@ class Brain:
 def main():
  p=argparse.ArgumentParser(description='Brain: episodic and insight graph prototype')
  p.add_argument('--db',default='./data/brain.sqlite')
- p.add_argument('command',choices=['seed','cycle','inspect','feedback','episode','insight','recall','consolidate','benchmark'])
+ p.add_argument('command',choices=['seed','cycle','inspect','feedback','episode','insight','recall','consolidate','benchmark','memory'])
  p.add_argument('--node',help='insight ID för feedback')
  p.add_argument('--status',choices=['confirmed','rejected','candidate'])
  p.add_argument('--note',default='')
@@ -285,6 +394,8 @@ def main():
    b.consolidate()
   elif a.command=='benchmark':
    b.benchmark()
+  elif a.command=='memory':
+   b.memory_audit()
   else: getattr(b,a.command)()
  finally: b.close()
 if __name__=='__main__': main()

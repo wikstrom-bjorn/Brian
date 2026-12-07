@@ -85,6 +85,7 @@ Do not import the whole daemon, global workspace, limbic stack, visualization, o
 - It does not search the web, call an LLM, train model weights, or run a background computer crawl.
 - It does not yet accept arbitrary new episodes or insights through a general ingestion command; the current seed is a fixed bootstrap.
 - It does not yet use Nous's full embedding-TDA bisociation implementation.
+- It now uses an isolated SQLite adaptation of Nous's working/episodic/semantic/procedural memory split and support-reference aggregation.
 - No improvement in memory, reasoning, or task performance has been measured.
 - No MoE checkpoint was downloaded. MoE active-parameter count does not by itself determine the memory required for model weights; model choice should follow an isolated hardware and baseline evaluation.
 

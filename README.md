@@ -19,6 +19,16 @@ Python standard library only. SQLite is the local ledger. The first cycle compar
 
 General episode and candidate insight ingestion is now available. `recall` uses bounded lexical overlap and is a baseline retriever, not a semantic memory system. `consolidate` creates hypotheses only when at least two episodes share a domain and recurring terms; it never rewrites source episodes. `benchmark` records a small retrieval probe count for the current database.
 
+Inspired by Nous, the prototype now separates episodic, working, semantic and procedural memory inside the same local SQLite database:
+
+- episodes remain immutable source objects;
+- the bounded working-memory table tracks the currently active episodes;
+- repeated typed links are consolidated into weighted semantic facts;
+- procedural tables count sources and domains without turning them into evidence;
+- consolidation retains support counts and evidence references.
+
+`python3 brain.py --db ./data/brain.sqlite memory` prints an aggregate memory audit.
+
 Run the first regression suite with:
 
 ```sh

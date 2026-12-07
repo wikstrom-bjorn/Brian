@@ -1,5 +1,11 @@
 # Brain — status
 
+## 2026-12-07 — Nous-inspired memory stores
+
+Studied and adapted isolated concepts from Nous's `MemoryStore` and field provenance model. Brain now has SQLite-backed working memory, semantic-fact support counts, and procedural source/domain statistics. Episode ingestion updates bounded working memory and procedural counters. Consolidation derives repeated typed relations into semantic facts with support counts and evidence references, while term-derived candidates remain hypotheses.
+
+Expanded the automated suite to 6 tests. Added checks for bounded working-memory eviction, procedural source tracking, and support-weighted semantic consolidation. Syntax compilation and all 6 tests pass. No Nous production graph or daemon state was accessed for writes or reads.
+
 ## 2026-12-07 — first memory behavior tests
 
 Added general episode and insight ingestion, lexical recall, domain consolidation, and a small retrieval benchmark command. Consolidation requires at least two episodes in the same domain and repeated terms, and emits only candidate hypotheses derived from source links.

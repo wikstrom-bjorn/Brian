@@ -52,6 +52,39 @@ class BrainTests(unittest.TestCase):
   hits=self.db.recall('Sällsyntpåstående123',10)
   self.assertNotIn(iid,hits)
 
+ def test_episode_updates_bounded_working_and_procedural_memory(self):
+  for i in range(12):
+   self.db.episode(
+    f'Minnesepisod {i}',
+    f'Observation nummer {i} om konsolidering.',
+    'memory',
+    'test',
+   )
+  b=Brain(str(Path(self.tmp.name)/'second.sqlite'),working_capacity=10)
+  for i in range(12):
+   b.episode(f'Episod {i}',f'Samma observation {i}.','memory','test')
+  self.assertEqual(b.db.execute('SELECT COUNT(*) FROM working_memory').fetchone()[0],10)
+  source_counts=b.db.execute(
+   "SELECT stat_value FROM procedural_stats WHERE stat_key='source_counts'"
+  ).fetchone()
+  self.assertIsNotNone(source_counts)
+  b.close()
+
+ def test_consolidation_writes_support_weighted_semantic_fact(self):
+  ep=self.db.episode('Första källan','Projektet använder arbetsminne.','memory','test')
+  src=self.db.insight('Arbetsminne','Arbetsminne håller aktuell episod aktiv.','memory','test')
+  tgt=self.db.insight('Aktiv episod','Aktuella episoder kommer från arbetsminnet.','memory','test')
+  self.db.edge(src,tgt,'reinforces','candidate',ep,'Återkommande relation i test.')
+  self.db.edge(src,tgt,'reinforces','candidate',ep,'Ny erfarenhet av samma relation.')
+  self.db.consolidate()
+  fact=self.db.db.execute(
+   "SELECT support_count,avg_evidence FROM semantic_facts "
+   "WHERE src=? AND relation='reinforces' AND tgt=?",
+   ('Arbetsminne','Aktiv episod'),
+  ).fetchone()
+  self.assertIsNotNone(fact)
+  self.assertGreaterEqual(fact['support_count'],2)
+
 
 if __name__=='__main__':
  unittest.main()
