@@ -1,5 +1,27 @@
 # Brain — status
 
+## 2026-12-07 — Autonomous overnight direction
+
+Björn transferred the project for autonomous implementation and review. No Nous production graph or daemon will be accessed. The first built loop will be local and test-first:
+
+1. Record a source episode for a concrete task.
+2. Generate model hypotheses as candidates, with provenance and uncertainty.
+3. Implement or propose at least one bounded candidate.
+4. Run existing or focused tests plus measurable benchmarks.
+5. Record outcomes and contradictions without deleting prior evidence.
+6. Promote a candidate only to `verified` when tests and held-out checks pass.
+7. Preserve failed attempts and promote recurring verified procedures as reusable insights.
+
+The first pilot is not model fine-tuning or a background crawl. The next implementation target is the smallest executable cycle: candidate, experiment, evidence, verdict, and recall. A future bisociation cycle will combine two distant domains, but only external task outcomes may promote the synthesis.
+
+## 2026-12-07 — executable verification loop
+
+Added experiment and procedure ledgers to Brain. An experiment records episode, candidate, pass/fail verdict, tests, metrics, rationale, and an immutable event. A passing experiment promotes the candidate to `verified` and creates or updates a reusable procedure; a failing experiment changes the candidate to `discarded` and increments procedure failure evidence.
+
+The CLI now supports `experiment` and `procedures`, and memory audits include experiment/procedure counts. Added two focused tests: verified candidates become procedures, discarded candidates retain failure evidence.
+
+Validation: Python compilation passes; 8/8 unit tests pass. An isolated CLI pilot produced one verified Rust/CPU-hotspot procedure from one passing held-out test record. This proves the ledger loop, not cross-project generalization.
+
 ## 2026-12-07 — GitHub remote integration
 
 The public repository `https://github.com/wikstrom-bjorn/Brian` was verified. It contained unrelated `main` history, so it was merged with the local Brain history using an explicit merge commit. The README conflict was resolved in favor of the complete Brain documentation. The 6-test suite passes, and merge commit `ce35e77` was pushed to `origin/main`.

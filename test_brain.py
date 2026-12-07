@@ -85,6 +85,41 @@ class BrainTests(unittest.TestCase):
   self.assertIsNotNone(fact)
   self.assertGreaterEqual(fact['support_count'],2)
 
+ def test_verified_experiment_promotes_reusable_procedure(self):
+  ep=self.db.episode('Rust benchmark','CPU-bundet Python-hotspot jämförs med Rust.','engineering','test')
+  candidate=self.db.insight('Rust för hotspots','Använd Rust bara när profilerad kod är ren CPU-arbetssök.','engineering','test')
+  eid=self.db.experiment(
+   ep,candidate,True,
+   tests=['unit behavior','benchmark'],
+   metrics={'speedup':2.4,'baseline_ms':100,'candidate_ms':42},
+   rationale='Både beteende och hastighet förbättrades.',
+  )
+  node=self.db.db.execute('SELECT status FROM nodes WHERE id=?',(candidate,)).fetchone()
+  procedure=self.db.db.execute('SELECT status,success_count,evidence_refs_json FROM procedures WHERE insight_id=?',(candidate,)).fetchone()
+  experiment=self.db.db.execute('SELECT verdict,passed FROM experiments WHERE id=?',(eid,)).fetchone()
+  self.assertEqual(node['status'],'verified')
+  self.assertEqual(procedure['status'],'verified')
+  self.assertEqual(procedure['success_count'],1)
+  self.assertIn(eid,procedure['evidence_refs_json'])
+  self.assertEqual(experiment['verdict'],'verified')
+  self.assertEqual(experiment['passed'],1)
+
+ def test_failed_experiment_discards_candidate_and_records_failure(self):
+  ep=self.db.episode('I/O benchmark','I/O-bundet Python-hotspot jämförs med kandidat.','engineering','test')
+  candidate=self.db.insight('Rust för I/O','Rust bör förbättra en I/O-flaskhals.','engineering','test')
+  eid=self.db.experiment(
+   ep,candidate,False,
+   tests=['unit behavior','benchmark'],
+   metrics={'speedup':1.02},
+   rationale='Ingen relevant förbättring.',
+  )
+  node=self.db.db.execute('SELECT status FROM nodes WHERE id=?',(candidate,)).fetchone()
+  event=self.db.db.execute(
+   "SELECT payload_json FROM events WHERE event_type='experiment_completed' AND object_id=?",(eid,)
+  ).fetchone()
+  self.assertEqual(node['status'],'discarded')
+  self.assertIn('"passed": false',event['payload_json'])
+
 
 if __name__=='__main__':
  unittest.main()

@@ -53,6 +53,29 @@ CREATE TABLE IF NOT EXISTS procedural_stats (
  stat_value TEXT NOT NULL,
  updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS experiments (
+ id TEXT PRIMARY KEY,
+ episode_id TEXT NOT NULL REFERENCES nodes(id),
+ candidate_id TEXT NOT NULL REFERENCES nodes(id),
+ verdict TEXT NOT NULL,
+ passed INTEGER NOT NULL,
+ tests_json TEXT NOT NULL,
+ metrics_json TEXT NOT NULL,
+ rationale TEXT NOT NULL,
+ created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS procedures (
+ id TEXT PRIMARY KEY,
+ insight_id TEXT NOT NULL REFERENCES nodes(id),
+ name TEXT NOT NULL,
+ body TEXT NOT NULL,
+ status TEXT NOT NULL,
+ success_count INTEGER NOT NULL DEFAULT 0,
+ failure_count INTEGER NOT NULL DEFAULT 0,
+ evidence_refs_json TEXT NOT NULL,
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL
+);
 """
 
 class Brain:
@@ -152,7 +175,7 @@ class Brain:
   if candidates: print('Kandidater (hypoteser, inte fakta):',json.dumps(candidates[:5],ensure_ascii=False))
   print('Ingen syntes auto-bekräftades. H0/H1 är här grafproxyvärden; nästa steg är att koppla in Nous fulla embedding-TDA och extern evidens.')
  def feedback(self,node_id,status,note=''):
-  if status not in {'confirmed','rejected','candidate'}: raise ValueError('status måste vara confirmed, rejected eller candidate')
+  if status not in {'confirmed','rejected','candidate','verified','discarded'}: raise ValueError('status måste vara confirmed, rejected, candidate, verified eller discarded')
   row=self.db.execute("SELECT id,kind,status FROM nodes WHERE id=?",(node_id,)).fetchone()
   if row is None: raise ValueError(f'okänd nod: {node_id}')
   if row['kind']!='insight': raise ValueError('feedback gäller bara insiktsnoder')
@@ -161,6 +184,67 @@ class Brain:
   self.event('human_feedback',node_id,{'from':old,'to':status,'note':note})
   self.db.commit()
   print(f'{node_id}: {old} -> {status}; historik bevarad i events.')
+ def experiment(self,episode_id,candidate_id,passed,tests=None,metrics=None,rationale=''):
+  episode=self.db.execute("SELECT id,kind FROM nodes WHERE id=?",(episode_id,)).fetchone()
+  candidate=self.db.execute("SELECT id,kind,status,label,body FROM nodes WHERE id=?",(candidate_id,)).fetchone()
+  if episode is None or episode['kind']!='episode':
+   raise ValueError(f'okänd episod: {episode_id}')
+  if candidate is None or candidate['kind']!='insight':
+   raise ValueError(f'okänd kandidat: {candidate_id}')
+  passed=bool(passed)
+  verdict='verified' if passed else 'discarded'
+  eid=ident('exp')
+  self.db.execute("""
+   INSERT INTO experiments(id,episode_id,candidate_id,verdict,passed,tests_json,metrics_json,rationale,created_at)
+   VALUES(?,?,?,?,?,?,?,?,?)
+  """,(eid,episode_id,candidate_id,verdict,int(passed),
+      json.dumps(tests or [],ensure_ascii=False),json.dumps(metrics or {},ensure_ascii=False),
+      rationale,now()))
+  self.db.execute('UPDATE nodes SET status=? WHERE id=?',(verdict,candidate_id))
+  self.event('experiment_completed',eid,{
+   'episode_id':episode_id,'candidate_id':candidate_id,'verdict':verdict,
+   'passed':passed,'tests':tests or [],'metrics':metrics or {},'rationale':rationale,
+  })
+  if passed:
+   label=candidate['label'] if candidate else ''
+   body=candidate['body'] if candidate else ''
+   existing=self.db.execute('SELECT id,success_count,failure_count,evidence_refs_json FROM procedures WHERE insight_id=?',(candidate_id,)).fetchone()
+   ref=eid
+   if existing:
+    refs=json.loads(existing['evidence_refs_json'])
+    refs=list(dict.fromkeys(refs+[ref]))[-50:]
+    self.db.execute("""
+     UPDATE procedures SET status='verified',success_count=success_count+1,evidence_refs_json=?,updated_at=?
+     WHERE insight_id=?
+    """,(json.dumps(refs,ensure_ascii=False),now(),candidate_id))
+   else:
+    pid=ident('proc')
+    self.db.execute("""
+     INSERT INTO procedures(id,insight_id,name,body,status,success_count,failure_count,evidence_refs_json,created_at,updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?)
+    """,(pid,candidate_id,label,body,'verified',1,0,json.dumps([ref],ensure_ascii=False),now(),now()))
+  else:
+   existing=self.db.execute('SELECT id,success_count,failure_count,evidence_refs_json FROM procedures WHERE insight_id=?',(candidate_id,)).fetchone()
+   if existing:
+    refs=json.loads(existing['evidence_refs_json'])
+    refs=list(dict.fromkeys(refs+[eid]))[-50:]
+    self.db.execute("""
+     UPDATE procedures SET status='discarded',failure_count=failure_count+1,evidence_refs_json=?,updated_at=?
+     WHERE insight_id=?
+    """,(json.dumps(refs,ensure_ascii=False),now(),candidate_id))
+  self.db.commit()
+  print(f'Experiment {eid}: {verdict}; candidate {candidate_id} -> {verdict}.')
+  return eid
+ def procedures(self):
+  rows=self.db.execute("""
+   SELECT p.id,p.name,p.body,p.status,p.success_count,p.failure_count,p.evidence_refs_json,n.domain,n.provenance
+   FROM procedures p JOIN nodes n ON n.id=p.insight_id
+   ORDER BY p.updated_at DESC
+  """).fetchall()
+  print(f'\nPROCEDURES ({len(rows)})')
+  for r in rows:
+   refs=json.loads(r['evidence_refs_json'])
+   print(f"{r['id']} [{r['status']}; success={r['success_count']}; failure={r['failure_count']}; domain={r['domain']}] {r['name']} — {r['body']} ({len(refs)} evidence refs)")
  def _extract_cues(self,text,max_items=14):
   stop={'en','the','and','for','with','that','this','from','kan','ska','som','och','att','är','med','det','till','ett','från','om','vid','den'}
   cues=[]
@@ -213,8 +297,8 @@ class Brain:
   print(f'Episode skapad: {eid}')
   return eid
  def insight(self,label,body,domain='general',provenance='local_input',status='candidate'):
-  if status not in {'human_seed','candidate','confirmed','rejected'}:
-   raise ValueError('status måste vara human_seed, candidate, confirmed eller rejected')
+  if status not in {'human_seed','candidate','confirmed','rejected','verified','discarded'}:
+   raise ValueError('status måste vara human_seed, candidate, confirmed, rejected, verified eller discarded')
   iid=self.node('insight',label,body,domain,status,provenance)
   self.db.commit()
   print(f'Insikt skapad: {iid}')
@@ -327,12 +411,14 @@ class Brain:
   insights=self.db.execute("SELECT COUNT(*) FROM nodes WHERE kind='insight'").fetchone()[0]
   working=self.db.execute("SELECT COUNT(*) FROM working_memory").fetchone()[0]
   semantic=self.db.execute("SELECT COUNT(*) FROM semantic_facts").fetchone()[0]
+  experiments=self.db.execute("SELECT COUNT(*) FROM experiments").fetchone()[0]
+  procedures=self.db.execute("SELECT COUNT(*) FROM procedures").fetchone()[0]
   procedural={}
   for r in self.db.execute('SELECT stat_key,stat_value FROM procedural_stats'):
    procedural[r['stat_key']]=json.loads(r['stat_value'])
   print(json.dumps({
   'episodes':episodes,'insights':insights,'working_items':working,
-  'semantic_facts':semantic,'procedural':procedural,
+  'semantic_facts':semantic,'experiments':experiments,'procedures':procedures,'procedural':procedural,
   },ensure_ascii=False,sort_keys=True))
  def benchmark(self):
   probes=[
@@ -366,9 +452,9 @@ class Brain:
 def main():
  p=argparse.ArgumentParser(description='Brain: episodic and insight graph prototype')
  p.add_argument('--db',default='./data/brain.sqlite')
- p.add_argument('command',choices=['seed','cycle','inspect','feedback','episode','insight','recall','consolidate','benchmark','memory'])
+ p.add_argument('command',choices=['seed','cycle','inspect','feedback','episode','insight','recall','consolidate','benchmark','memory','experiment','procedures'])
  p.add_argument('--node',help='insight ID för feedback')
- p.add_argument('--status',choices=['confirmed','rejected','candidate'])
+ p.add_argument('--status',choices=['confirmed','rejected','candidate','verified','discarded','human_seed'])
  p.add_argument('--note',default='')
  p.add_argument('--label',default='')
  p.add_argument('--body',default='')
@@ -376,6 +462,12 @@ def main():
  p.add_argument('--provenance',default='local_input')
  p.add_argument('--query',default='')
  p.add_argument('--limit',type=int,default=5)
+ p.add_argument('--episode')
+ p.add_argument('--candidate')
+ p.add_argument('--passed',choices=['true','false'])
+ p.add_argument('--tests',default='[]')
+ p.add_argument('--metrics',default='{}')
+ p.add_argument('--rationale',default='')
  a=p.parse_args(); b=Brain(a.db)
  try:
   if a.command=='feedback':
@@ -396,6 +488,17 @@ def main():
    b.benchmark()
   elif a.command=='memory':
    b.memory_audit()
+  elif a.command=='procedures':
+   b.procedures()
+  elif a.command=='experiment':
+   if not a.episode or not a.candidate or not a.passed:
+    p.error('experiment kräver --episode, --candidate och --passed true|false')
+   try:
+    tests=json.loads(a.tests)
+    metrics=json.loads(a.metrics)
+   except json.JSONDecodeError as exc:
+    p.error(f'--tests och --metrics måste vara giltig JSON: {exc}')
+   b.experiment(a.episode,a.candidate,a.passed=='true',tests,metrics,a.rationale)
   else: getattr(b,a.command)()
  finally: b.close()
 if __name__=='__main__': main()
