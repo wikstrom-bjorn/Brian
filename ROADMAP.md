@@ -85,7 +85,7 @@ local Ollama turn. The current slice has no tools, multi-Node arbitration, or
 autonomous loop. Do not interpret its successful sentinel response as evidence of
 reasoning quality.
 
-### M1 — Validate retrieval and procedure application — NEXT
+### M1 — Validate retrieval and procedure application — COMPLETE
 
 **Question:** when Brain supplies memory, is it relevant, and does it change
 task-level behavior?
@@ -111,7 +111,26 @@ Work in this order:
 application for the tested model and task set. The gate does not require a positive
 memory result. Any threshold is documented with its evaluation set and limitations.
 
-### M2 — Durable Field and session contract — PLANNED
+**Result — COMPLETE (2026-12-08):** `retrieval_eval.py` provides seven in-memory
+source records and 18 hand-labeled queries: 12 development and six fresh held-out
+questions. An initially inspected six-query held-out set was reclassified as
+development before the final hold-out evaluation. Threshold selection uses
+development F1 only. At the current 0.3 Cockpit threshold, development
+precision/recall were 0.857/0.75 (F1 0.80); fresh held-out precision/recall were
+1.00/0.50 (F1 0.6667), missing two relevant paraphrases. With no threshold,
+held-out precision/recall were 0.2143/0.75, with 11 false-positive documents. One
+of two development hard negatives still retrieved an irrelevant record. Keep 0.3 as
+a heuristic only; this small fixture does not establish a general threshold.
+
+The paired procedure experiment ran `gemma3:1b` for three repetitions over nine
+tasks and four arms (run `transfer-cb9dd7b6399f`, 108 calls). Lexical and keyed
+retrieval each hit 27/27 times, while all four arms scored 0/27 exact task accuracy;
+all nine paired task outcomes were ties against no memory. The gate is met as a
+bounded, reproducible negative result; no memory benefit is claimed. Trial history is
+preserved in the local, ignored SQLite ledger. Details and limits are in `STATUS.md`
+and Research Note 001.
+
+### M2 — Durable Field and session contract — NEXT
 
 **Goal:** make multiple turns resumable without conflating conversation history,
 source evidence, and derived knowledge.

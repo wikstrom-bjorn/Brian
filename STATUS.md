@@ -16,8 +16,40 @@ Ollama implementation; specialist competition, executive arbitration, additional
 providers and full TDA/bisociation remain unimplemented.
 
 The canonical long-term sequence and cross-model handoff protocol are in
-`ROADMAP.md`. Its current next milestone is retrieval/procedure measurement, not
-adding more model or brain-region components.
+`ROADMAP.md`. Retrieval/procedure measurement is complete for the current small
+fixture; the next milestone is the durable Field/session contract, not adding more
+model or brain-region components.
+
+## 2026-12-08 — M1 retrieval and procedure measurement
+
+Added `retrieval_eval.py`, a deterministic labeled fixture with seven in-memory
+source records and 18 queries: 12 development and six fresh held-out queries.
+It reports top-3 precision/recall, negative and hard-negative false-positive rates,
+and selects a threshold using development F1 only. It makes no model calls and does
+not touch the ordinary SQLite ledger. The first six-query held-out set was inspected
+before the tie-break rule was finalized, so those queries were moved into development
+and were not used as the final held-out result.
+
+On development, threshold 0.3 had the best F1 (0.80), with precision 0.857 and recall
+0.75; one of two hard-negative queries still retrieved an irrelevant record. On the
+fresh held-out queries, the current 0.3 threshold yielded precision 1.00, recall 0.50,
+and F1 0.6667; it missed the provider-adapter and lexical-recall paraphrases. With no
+threshold, held-out precision was 0.2143 and recall 0.75, with 11 false-positive
+documents. The threshold therefore trades coverage for cleaner results in this
+fixture; 0.3 remains a heuristic, not a generally validated setting. Run
+`python3 retrieval_eval.py` to reproduce.
+
+Repeated the four-arm procedure test with `gemma3:1b`, seed `20261209`, three
+repetitions, and nine tasks per arm (run `transfer-cb9dd7b6399f`; 108 model calls).
+Lexical and keyed retrieval found the procedure in 27/27 trials each. All four arms,
+including direct instruction, scored 0/27 exact task accuracy; paired outcomes were
+ties on all nine tasks. This is a bounded negative result for this model and synthetic
+task set, not evidence that memory generally cannot help. Trial details and provenance
+remain in the local append-only `data/brain.sqlite` ledger.
+
+M1 exit gate is met: retrieval relevance and procedure application have separate
+reproducible measurements, and no positive performance claim is supported. The next
+roadmap milestone is M2, the durable Field/session contract.
 
 ## 2026-12-08 — Hermes Agent harness source review
 

@@ -18,6 +18,7 @@ from model_pilot import (
  validate_candidate_code,
  extract_candidate_code,
 )
+from retrieval_eval import QueryCase, calculate_metrics, run_evaluation
 
 
 class BrainTests(unittest.TestCase):
@@ -35,6 +36,48 @@ class BrainTests(unittest.TestCase):
   self.assertIn(eid,hits)
   after=self.db.db.execute('SELECT body FROM nodes WHERE id=?',(eid,)).fetchone()[0]
   self.assertEqual(before,after)
+
+ def test_retrieval_metrics_count_relevance_and_negative_queries(self):
+  queries=(
+   QueryCase('positive_hit','development','',frozenset({'a'})),
+   QueryCase(
+    'hard_negative','development','',frozenset(),hard_negative=True,
+   ),
+   QueryCase('positive_miss','development','',frozenset({'d'})),
+  )
+  metrics=calculate_metrics(
+   queries,
+   {'positive_hit':['a','b'],'hard_negative':['c'],'positive_miss':[]},
+   top_k=3,
+  )
+  self.assertEqual(metrics['true_positives'],1)
+  self.assertEqual(metrics['false_positives'],2)
+  self.assertEqual(metrics['false_negatives'],1)
+  self.assertEqual(metrics['precision'],0.3333)
+  self.assertEqual(metrics['recall'],0.5)
+  self.assertEqual(metrics['f1'],0.4)
+  self.assertEqual(metrics['precision_at_k'],0.1111)
+  self.assertEqual(metrics['negative_query_false_positive_rate'],1.0)
+  self.assertEqual(metrics['hard_negative_false_positive_rate'],1.0)
+
+ def test_retrieval_threshold_uses_development_split_only(self):
+  summary=run_evaluation()
+  sweep=summary['threshold_selection']['threshold_sweep']
+  best=max(
+   sweep,
+   key=lambda result: (
+    result['f1'],
+    result['recall'],
+    result['precision'],
+    -result['threshold'],
+   ),
+  )
+  selected=summary['threshold_selection']['selected_threshold']
+  self.assertEqual(selected,best['threshold'])
+  self.assertEqual(summary['held_out_current_cockpit']['threshold'],0.3)
+  self.assertEqual(summary['held_out_selected']['threshold'],selected)
+  self.assertEqual(summary['development_query_count'],12)
+  self.assertEqual(summary['held_out_query_count'],6)
 
  def test_feedback_preserves_episode_and_records_history(self):
   iid=self.db.insight('Minnesregel','Feedback får ändra aktuell status.','plasticity','test')

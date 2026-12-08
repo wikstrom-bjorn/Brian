@@ -43,6 +43,7 @@ python3 brain.py --db ./data/brain.sqlite procedures
 python3 model_pilot.py
 python3 memory_ablation.py --repetitions 3
 python3 memory_transfer.py --repetitions 3
+python3 retrieval_eval.py
 python3 harness.py --model gemma3:1b "Your question here"
 ```
 
@@ -73,6 +74,15 @@ The local model pilot requires Ollama running at `http://127.0.0.1:11434` with `
 `memory_ablation.py` runs a separate, bounded retrieval positive control: six seeded synthetic facts, paired answers with/without retrieved memory, and configurable repetitions. It stores each trial and an aggregate source episode in the local Brain ledger. This checks direct recall use only; it is not a general memory or reasoning benchmark.
 
 `memory_transfer.py` tests whether procedural rules can be applied to new synthetic inputs, comparing no memory, lexical recall, exact keyed lookup, and a direct-instruction control. The rules are stored in an isolated in-memory corpus; held-out inputs are not. An initial three-repeat run retrieved the rules in 27/27 lexical and keyed trials but `gemma3:1b` achieved 0/27 accuracy in all three arms. A follow-up one-repeat run also scored 0/9 in all four arms, including the direct-instruction arm, while lexical and keyed retrieval each succeeded 9/9. Treat these as bounded results about this model and synthetic task setup, not a general memory conclusion.
+
+`retrieval_eval.py` evaluates lexical recall on a small hand-labeled fixture in an
+in-memory SQLite database. It reports top-3 metrics for separate development and
+fresh held-out query sets, including hard negatives; threshold selection uses
+development data only. On the six held-out queries, the existing 0.3 threshold had
+precision 1.00 and recall 0.50, while no threshold had precision 0.2143 and recall
+0.75. This is a fixture-specific coverage/precision tradeoff, not a validated general
+setting. An initially inspected set was reclassified as development before the fresh
+held-out evaluation.
 
 ## Current experiment boundary
 

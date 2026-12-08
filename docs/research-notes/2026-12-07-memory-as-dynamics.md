@@ -183,9 +183,42 @@ The planned direct-instruction control was subsequently run in
 `transfer-555f3f4df7ce`: `gemma3:1b` scored 0/9 in all four arms, including the arm
 with the rule stated directly. Lexical and keyed retrieval each found the rule in
 9/9 trials. This result does not isolate a retrieval defect or establish a general
-model limitation; it is bounded to this model and synthetic task set. The current
-next experiment is the retrieval/procedure measurement milestone in `ROADMAP.md`,
-not architecture expansion.
+model limitation; it is bounded to this model and synthetic task set. The follow-up
+was the retrieval/procedure measurement milestone in `ROADMAP.md`, now completed
+below; it was prioritized over architecture expansion.
+
+### Update: retrieval relevance and repeated procedure control, 2026-12-08
+
+`retrieval_eval.py` defines seven hand-authored source records and 18 labeled queries
+in a dedicated `:memory:` SQLite database: 12 development queries and six fresh
+held-out queries, including irrelevant and hard-negative cases. An initial six-query
+held-out split was inspected before the threshold tie-break was finalized; those
+queries were consequently reclassified as development, and a new held-out split was
+added. The final threshold is selected on development F1 only; ties prefer recall,
+precision, then the lower threshold. Reproduce with `python3 retrieval_eval.py`. The
+fixture makes no model calls and does not add records to the normal Brain ledger.
+
+The existing 0.3 threshold had the best development F1 (0.80), with precision 0.857
+and recall 0.75. One of two development hard negatives still retrieved an irrelevant
+record. On the fresh held-out queries, 0.3 produced precision 1.00, recall 0.50, and
+F1 0.6667: it returned no irrelevant documents but missed two relevant paraphrases
+(the adapter and lexical-recall records). With no threshold, held-out
+precision/recall were 0.2143/0.75 and there were 11 false-positive documents. This
+is a small, manually labeled, project-specific tradeoff; it neither validates 0.3
+generally nor demonstrates semantic retrieval.
+
+The four-arm procedure test was repeated for `gemma3:1b`, seed `20261209`, three
+times across nine tasks (run `transfer-cb9dd7b6399f`, 108 inference calls). Lexical
+and keyed retrieval each found the intended rule in 27/27 trials. Exact task accuracy
+was 0/27 for no memory, lexical recall, keyed procedure, and direct instruction; all
+nine paired task comparisons tied with no memory. The result remains limited to this
+model, these synthetic transformations, and this prompt. It does not show that memory
+cannot help generally. The run, individual responses, and provenance are preserved
+in the local append-only `data/brain.sqlite` ledger.
+
+M1 is complete because retrieval quality and procedure application now have separate
+reproducible measurements, including a negative outcome. The next milestone is M2:
+the durable Field/session contract.
 
 ## Limits and non-claims
 
@@ -204,10 +237,11 @@ not architecture expansion.
 ## Current next milestone
 
 Follow `ROADMAP.md` as the canonical prioritized sequence. Its current next
-milestone is to measure retrieval relevance and procedure application separately
-with labeled queries, held-out tasks, and repeated paired trials. Later work on
-platform isolation, Nous TDA/bisociation, broader corpora, or other models remains
-gated by the roadmap's entry criteria and explicit project constraints.
+milestone is M2, the durable Field/session contract: define resumable ordered turn
+history, immutable source references, retrieved evidence, adapter identity and
+failure state before expanding the architecture. Later work on platform isolation,
+Nous TDA/bisociation, broader corpora, or other models remains gated by the roadmap's
+entry criteria and explicit project constraints.
 
 ## Artifacts
 
