@@ -1,6 +1,20 @@
-# Brain — experimental cognitive memory
+# Brain — modular cognitive architecture harness for AI
 
-A small local research prototype for the hypothesis that memory is a persistent change in a system's future state, not a document store. An episode is preserved as a source; insights are separate, typed nodes; links and feedback are traceable over time.
+Brain is a local, model-independent research harness for building and testing a modular cognitive architecture inspired by the FNC framework in *The Larynx Problem*. Its goal is to connect a persistent, structurally represented knowledge field, specialized processing nodes, and an integrative executive workspace, while allowing different LLMs to be plugged in as replaceable language interfaces.
+
+The biological terms are functional design inspirations, not claims that Brain reproduces brain anatomy. The LLM is not assumed to be the whole cognitive system: Brain owns persistent state, evidence, evaluation and continuity across models and sessions. Model-generated ideas remain hypotheses until independently supported.
+
+## Architectural goal and current boundary
+
+The intended Field–Node–Cockpit architecture has three roles:
+
+- **Field:** a persistent typed knowledge structure with episodic provenance and relations that can grow over time;
+- **Nodes:** replaceable specialist processes for distinct functions or domains;
+- **Cockpit:** an executive workspace that selects, integrates and routes information or actions.
+
+LLMs connect through adapters and may provide language understanding or generation to one or more components. A model can be replaced without replacing Brain's knowledge graph. Cross-model reuse means transferring explicit, traceable and tested knowledge or procedures—not model weights or unverified generated prose.
+
+The current implementation is an early substrate, not the complete architecture: it has a local SQLite event/insight graph, lexical recall, basic memory ledgers and local-model experiments. It does **not** yet implement FNC specialist competition, a Cockpit/global-workspace controller, or the full embedding-TDA/bisociation system. Recent synthetic tests show exact fact retrieval but not successful application of retrieved procedures; the next experiment is a direct-instruction control before expanding the architecture.
 
 ## First run
 

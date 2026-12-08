@@ -1,5 +1,20 @@
 # Brain — status
 
+## Project goal clarified — 2026-12-08
+
+Brian's north star is now documented as a model-independent, FNC-inspired cognitive
+harness: a persistent Field, specialized Nodes and an integrative Cockpit, with
+interchangeable LLM adapters serving language functions. Brain should retain
+source-backed knowledge across models and sessions; models contribute candidate
+knowledge but do not become the persistent source of truth.
+
+This is an architectural research goal, not a claim that the current prototype is a
+brain or that the FNC mapping is established fact. The current build is a SQLite
+episodic/insight substrate with lexical recall and small local experiments. Specialist
+competition, executive arbitration, full TDA/bisociation and robust model adapters
+remain unimplemented. Build and evaluate those capabilities incrementally; don't add
+them until the current retrieval/application failure modes are distinguished.
+
 ## 2026-12-08 — procedure application transfer test
 
 Added `memory_transfer.py` to compare three arms on new inputs governed by stored,
