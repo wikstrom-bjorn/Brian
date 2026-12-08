@@ -345,7 +345,9 @@ class Brain:
   self.db.commit()
   print(f'Insikt skapad: {iid}')
   return iid
- def recall(self,query,limit=5):
+ def recall(self,query,limit=5,minimum_score=0.0):
+  if not 0.0 <= minimum_score <= 1.0:
+   raise ValueError('minimum_score måste ligga mellan 0 och 1')
   terms=set(re.findall(r"[^\W\d_]+",query.lower(),flags=re.UNICODE))
   if not terms:
    print('Recall hittade inga söktermer.')
@@ -367,7 +369,7 @@ class Brain:
     score=overlap/(len(terms)+1)
     ranked.append((score,r))
   ranked.sort(key=lambda item:(-item[0],item[1]['created_at'],item[1]['id']))
-  results=ranked[:limit]
+  results=[item for item in ranked if item[0]>=minimum_score][:limit]
   print(f'\nRECALL för "{query}" ({len(results)} träffar)')
   for score,r in results:
    print(f"{r['id']} [{r['kind']}; {r['status']}; {r['domain']}; score={score:.3f}] {r['label']}")

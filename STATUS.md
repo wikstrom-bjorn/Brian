@@ -10,10 +10,10 @@ knowledge but do not become the persistent source of truth.
 
 This is an architectural research goal, not a claim that the current prototype is a
 brain or that the FNC mapping is established fact. The current build is a SQLite
-episodic/insight substrate with lexical recall and small local experiments. Specialist
-competition, executive arbitration, full TDA/bisociation and robust model adapters
-remain unimplemented. Build and evaluate those capabilities incrementally; don't add
-them until the current retrieval/application failure modes are distinguished.
+episodic/insight substrate with lexical recall, small local experiments and an initial
+one-turn harness. A provider-neutral adapter contract currently has one loopback-only
+Ollama implementation; specialist competition, executive arbitration, additional
+providers and full TDA/bisociation remain unimplemented.
 
 ## 2026-12-08 — Hermes Agent harness source review
 
@@ -39,16 +39,57 @@ shutdown verified. No process remains running, no user Hermes profile was used, 
 no Nous production graph or daemon was accessed. See
 `docs/research-notes/2026-12-08-hermes-harness-review.md`.
 
-**Next step:** run the already-planned direct-instruction control for procedure
-application. Once that separates model instruction-following from retrieval failure,
-build one small vertical slice around the existing local Ollama path: one adapter, one
-Node, one bounded Cockpit turn, and append-only Field events. Do not copy Hermes's
-provider catalog, gateway, plugin ecosystem, or background services into this first
-slice.
+**Follow-up:** the direct-instruction control and first vertical slice are now
+implemented; see the dated entries below. Keep the next iteration on evidence quality:
+the local model failed to apply even directly supplied procedures, and baseline
+lexical recall can return weak matches. Do not add providers, tools, multi-Node
+arbitration, gateways, plugins or background services until these limitations are
+measured and the next step is explicit.
+
+## 2026-12-08 — direct-instruction control
+
+Extended `memory_transfer.py` with a fourth arm that places the human-authored rule
+directly in the question, independently of memory retrieval. In run
+`transfer-555f3f4df7ce` (seed `20261209`, one repetition, nine tasks per arm),
+`gemma3:1b` scored 0/9 in all four arms. Lexical and exact-key retrieval each found
+the rule in 9/9 trials; the direct-instruction arm had no retrieved memory. Sample
+direct-instruction responses repeated the input values without applying the requested
+transformation.
+
+This weakens the hypothesis that retrieval alone explains the earlier transfer
+failure. The observation is limited to one small local model and a synthetic task set;
+it does not establish a general model or memory limitation. The run, questions,
+responses, and neutral candidate summary are preserved in the local append-only
+`data/brain.sqlite` ledger.
+
+## 2026-12-08 — first Field–Node–Cockpit slice
+
+Added `harness.py`: a provider-neutral `ModelAdapter` protocol, a loopback-only
+Ollama implementation, one `LanguageNode`, and a Cockpit that runs exactly one turn.
+The Cockpit commits the start event before inference, records failures explicitly,
+and stores successful model output as a source episode with model/Node provenance.
+It does not create an insight, execute tools or loop autonomously. Retrieved records
+retain their IDs, status and provenance; the prompt treats them as context rather
+than verified truth. Questions are limited to 12,000 characters; at most five memory
+records are passed, each capped to a 2,000-character excerpt. Cockpit retrieval uses
+a minimum lexical score of 0.3, a conservative heuristic rather than a semantic
+relevance guarantee.
+
+A real local call (`gemma3:1b`) returned `BRAIN_HARNESS_OK` and persisted
+`turn-60ce2d746842` / `ep-ef62b85b7b`. The lexical retriever supplied five weakly
+matched records for that unrelated sentinel prompt, prompting the threshold. A later
+unrelated sentinel turn returned `NEBULA_BADGER` with zero recalled records and
+persisted `turn-cea4e798a181` / `ep-d36dded592`. This confirms the adapter, bounded
+turn and persistence path for these cases, not general reasoning or retrieval
+quality; the threshold needs broader evaluation.
+
+Validation: `python3 -m unittest -v test_brain.py` passes 22/22 tests. Pylance
+reported no syntax errors in the changed Python files and verified all eight
+`Brain.recall` call sites against the added optional score threshold.
 
 ## 2026-12-08 — procedure application transfer test
 
-Added `memory_transfer.py` to compare three arms on new inputs governed by stored,
+Added `memory_transfer.py` to compare three initial arms on new inputs governed by stored,
 synthetic procedures: no memory, current lexical recall, and exact keyed lookup from
 the procedural table. The isolated corpus contains three rules only; none of the nine
 held-out input cases or their answers are stored. Each question was run three times

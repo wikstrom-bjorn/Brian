@@ -129,13 +129,33 @@ Brain should borrow the **seams and invariants**, not Hermes's overall scale:
 
 ## Decision and next step
 
-Do not adopt Hermes as a dependency or copy its gateway/plugin architecture. First
-run the planned direct-instruction control for the procedure-transfer test. If the
-model can apply a directly supplied rule, but not a retrieved one, the next experiment
-can isolate the retrieval-to-context seam. Then build one local vertical slice using
-the existing Ollama integration: one ModelAdapter, one Node, one bounded Cockpit
-turn and append-only Field events.
+Do not adopt Hermes as a dependency or copy its gateway/plugin architecture. The
+planned direct-instruction control and first local vertical slice have since been
+completed; the follow-up evidence is recorded below. Continue with bounded,
+source-backed experiments rather than adding Hermes's product-scale surface.
 
 Actual Hermes runtime observation remains open. Installing or launching Hermes in an
 isolated environment is a separate step; this note intentionally makes no claim that
 the source paths above were exercised.
+
+## Follow-up — direct control and first Brain harness slice
+
+The direct-instruction control was run after this review. In
+`transfer-555f3f4df7ce`, `gemma3:1b` scored 0/9 in each of four arms: no memory,
+lexical recall, exact keyed lookup, and the rule supplied directly in the question.
+Lexical and keyed retrieval each found the rule in 9/9 trials. Sample direct-arm
+responses returned the original inputs. This does not isolate a retrieval defect:
+the tested model also failed with the procedure stated explicitly. The result is a
+small synthetic observation, not a general capability claim.
+
+Brain now has a first local slice in `harness.py`: a provider-neutral adapter
+interface, one loopback-only Ollama adapter, one LanguageNode and one single-turn
+Cockpit. Start events are committed before inference; failures are recorded; a
+successful model response becomes a provenance-labeled source episode, not an
+automatically trusted insight. One local call returned the requested sentinel and
+persisted its turn. That initial call supplied five weak matches for an unrelated
+prompt. Brain then added a 0.3 minimum lexical-score threshold and bounded memory
+excerpts; a follow-up unrelated sentinel call supplied no memory and returned the
+requested response. This confirms the adapter and turn path for these probes, not
+general retrieval quality; the threshold is heuristic. The Brain implementation does
+not prove Hermes's complete agent loop, tool validation or memory lifecycle.

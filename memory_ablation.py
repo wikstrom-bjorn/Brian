@@ -56,11 +56,17 @@ def parse_answer(response: str) -> str:
 
 
 def ask_memory_question(model: str, question: str, memory_context: str,
-                        generation_seed: int) -> tuple[str, float]:
+                        generation_seed: int,
+                        direct_instruction: bool = False) -> tuple[str, float]:
     memory = memory_context if memory_context else "none"
-    prompt = (
+    instruction = (
+        "Follow the explicit procedure stated in the question."
+        if direct_instruction else
         "Answer the question using the memory evidence only. "
-        "If the evidence does not contain the answer, use UNKNOWN. "
+        "If the evidence does not contain the answer, use UNKNOWN."
+    )
+    prompt = (
+        f"{instruction} "
         'Return JSON only in this form: {"answer":"exact value or UNKNOWN"}\n'
         f"Memory evidence:\n{memory}\n"
         f"Question: {question}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paired test of applying retrieved procedures to novel synthetic inputs."""
+"""Four-arm test of applying procedures to novel synthetic inputs."""
 from __future__ import annotations
 
 import argparse
@@ -145,7 +145,12 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
     ledger = Brain(db_path)
     corpus = Brain(":memory:")
     rules = seed_procedure_memory(corpus)
-    arms = ("without_memory", "lexical_recall", "keyed_procedure")
+    arms = (
+        "without_memory",
+        "lexical_recall",
+        "keyed_procedure",
+        "direct_instruction",
+    )
     ledger.event("memory_evaluation_started", run_id, {
         "evaluation": "procedure_transfer",
         "model": model,
@@ -156,6 +161,7 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
         "arms": arms,
         "memory_contains_rules_only": True,
         "held_out_inputs_are_not_in_memory": True,
+        "direct_instruction_supplies_rule_in_question": True,
         "paired_seed_policy": "same generation seed across all arms per task/repetition",
     })
     ledger.db.commit()
@@ -179,6 +185,7 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
                 "without_memory": [],
                 "lexical_recall": candidates["lexical_recall"],
                 "keyed_procedure": candidates["keyed_procedure"],
+                "direct_instruction": [],
             }
             for repetition in range(repetitions):
                 generation_seed = seed + task_index * 100 + repetition
@@ -190,9 +197,19 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
                     context = "\n".join(
                         f"{item['label']}: {item['body']}" for item in memories
                     )
+                    question = task["question"]
+                    if arm == "direct_instruction":
+                        question += (
+                            "\nExplicit procedure: "
+                            + RULES[task["rule_id"]]
+                        )
                     try:
                         response, latency_ms = ask_memory_question(
-                            model, task["question"], context, generation_seed
+                            model,
+                            question,
+                            context,
+                            generation_seed,
+                            direct_instruction=(arm == "direct_instruction"),
                         )
                     except RuntimeError as exc:
                         ledger.event("memory_trial_failed", run_id, {
@@ -210,7 +227,7 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
                         repetition,
                         arm,
                         model,
-                        task["question"],
+                        question,
                         task["expected"],
                         response,
                         correct,
@@ -225,6 +242,7 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
                         "rule_id": task["rule_id"],
                         "repetition": repetition,
                         "arm": arm,
+                        "instruction_supplied": arm == "direct_instruction",
                         "expected": task["expected"],
                         "response": response,
                         "correct": correct,
@@ -312,7 +330,7 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
             "retrieval_hit_rate": retrieval_rates,
             "accuracy_by_rule": per_rule,
             "interpretation_limit": (
-                "Synthetic procedural positive control; limited tasks do not establish "
+                "Synthetic procedure-following control; limited tasks do not establish "
                 "general transfer or real-world memory benefit."
             ),
         }
@@ -328,14 +346,15 @@ def run_transfer(db_path: str = "./data/brain.sqlite", model: str = "gemma3:1b",
             "memory_evaluation",
             f"local Ollama {model}; synthetic procedure application",
         )
+        accuracy_text = ", ".join(
+            f"{arm} {accuracies[arm]:.0%}" for arm in arms
+        )
         insight = ledger.insight(
             "Procedure transfer pilot outcome",
             (
-                f"Run {run_id} measured {accuracies['without_memory']:.0%} accuracy "
-                f"without memory, {accuracies['lexical_recall']:.0%} with lexical "
-                f"recall, and {accuracies['keyed_procedure']:.0%} with keyed procedure "
-                "retrieval. This is a small synthetic benchmark result, not a general "
-                "transfer claim. Full metrics: "
+                f"Run {run_id} measured accuracy by arm: {accuracy_text}. "
+                "This is a small synthetic benchmark result, not a general transfer "
+                "claim. Full metrics: "
                 + json.dumps(summary, ensure_ascii=False, sort_keys=True)
             ),
             "memory_evaluation",

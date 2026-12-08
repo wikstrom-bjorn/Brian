@@ -9,6 +9,7 @@ from pathlib import Path
 from brain import Brain
 from memory_ablation import build_tasks, run_ablation
 from memory_transfer import build_tasks as build_transfer_tasks, run_transfer
+from harness import Cockpit, Generation, LanguageNode, OllamaAdapter
 from model_pilot import (
  ask_candidates,
  builtin_sum,
@@ -211,9 +212,15 @@ class BrainTests(unittest.TestCase):
    task['question']:task['expected'] for task in build_transfer_tasks(seed)
   }
 
-  def apply_if_rule_retrieved(model,question,memory_context,generation_seed):
+  def apply_if_rule_retrieved(
+   model,question,memory_context,generation_seed,direct_instruction=False
+  ):
+   base_question=question.split('\nExplicit procedure: ',1)[0]
+   if direct_instruction:
+    self.assertFalse(memory_context)
+    return expected_by_question[base_question],1.0
    if memory_context:
-    return expected_by_question[question],1.0
+    return expected_by_question[base_question],1.0
    return 'UNKNOWN',1.0
 
   path=Path(self.tmp.name)/'transfer-ledger.sqlite'
@@ -222,16 +229,22 @@ class BrainTests(unittest.TestCase):
   ledger=Brain(str(path))
   try:
    rows=ledger.db.execute(
-    'SELECT arm,correct,memory_context FROM memory_trials WHERE run_id=?',
+    'SELECT arm,correct,memory_context,question FROM memory_trials WHERE run_id=?',
     (summary['run_id'],),
    ).fetchall()
-   self.assertEqual(len(rows),27)
+   self.assertEqual(len(rows),36)
    self.assertEqual(summary['accuracy']['without_memory'],0.0)
    self.assertEqual(summary['accuracy']['lexical_recall'],1.0)
    self.assertEqual(summary['accuracy']['keyed_procedure'],1.0)
+   self.assertEqual(summary['accuracy']['direct_instruction'],1.0)
    self.assertEqual(summary['retrieval_hit_rate']['lexical_recall'],1.0)
    self.assertEqual(summary['retrieval_hit_rate']['keyed_procedure'],1.0)
+   self.assertEqual(summary['retrieval_hit_rate']['direct_instruction'],0.0)
    self.assertTrue(all(not row['memory_context'] for row in rows if row['arm']=='without_memory'))
+   self.assertTrue(all(
+    not row['memory_context'] and '\nExplicit procedure: ' in row['question']
+    for row in rows if row['arm']=='direct_instruction'
+   ))
    event=ledger.db.execute(
     "SELECT COUNT(*) FROM events WHERE event_type='memory_evaluation_completed' "
     "AND object_id=?",
@@ -240,6 +253,149 @@ class BrainTests(unittest.TestCase):
    self.assertEqual(event,1)
   finally:
    ledger.close()
+
+ def test_cockpit_persists_one_model_turn_with_provenance(self):
+  self.db.episode(
+   'SQLite memory source',
+   'The project stores local memory in SQLite.',
+   'project',
+   'human_source',
+  )
+
+  class FakeAdapter:
+   def __init__(self):
+    self.prompts=[]
+
+   def generate(self,_prompt):
+    self.prompts.append(_prompt)
+    return Generation('fake-model','A sourced answer.',2.5)
+
+  adapter=FakeAdapter()
+  node=LanguageNode('general','Answer one bounded question.',adapter)
+  cockpit=Cockpit(self.db,node)
+  with patch('builtins.print'):
+   result=cockpit.turn('Where does the project store local memory?')
+  episode=self.db.db.execute(
+   'SELECT body,domain,status,provenance FROM nodes WHERE id=?',
+   (result.episode_id,),
+  ).fetchone()
+  events=self.db.db.execute(
+   'SELECT event_type FROM events WHERE object_id=? ORDER BY seq',
+   (result.turn_id,),
+  ).fetchall()
+  self.assertEqual(result.response,'A sourced answer.')
+  self.assertEqual(result.memory_ids,tuple(
+   row['id'] for row in self.db.db.execute(
+    'SELECT id FROM nodes WHERE kind="episode" AND label="SQLite memory source"'
+   ).fetchall()
+  ))
+  self.assertEqual(episode['domain'],'harness_turn')
+  self.assertEqual(episode['status'],'source')
+  self.assertEqual(episode['provenance'],'model_generated:fake-model;node=general')
+  self.assertIn('A sourced answer.',episode['body'])
+  self.assertIn('human_source',adapter.prompts[0])
+  self.assertEqual(
+   [row['event_type'] for row in events],
+   ['harness_turn_started','harness_turn_completed'],
+  )
+  self.assertEqual(
+   self.db.db.execute(
+    "SELECT COUNT(*) FROM nodes WHERE kind='insight'"
+   ).fetchone()[0],
+   0,
+  )
+
+ def test_cockpit_records_model_failure_without_claiming_success(self):
+  class FailingAdapter:
+   def generate(self,_prompt):
+    raise RuntimeError('local model unavailable')
+
+  node=LanguageNode('general','Answer one bounded question.',FailingAdapter())
+  cockpit=Cockpit(self.db,node)
+  with patch('builtins.print'):
+   with self.assertRaisesRegex(RuntimeError,'local model unavailable'):
+    cockpit.turn('A bounded question')
+  events=self.db.db.execute(
+   'SELECT event_type,payload_json FROM events '
+   "WHERE event_type LIKE 'harness_turn_%' ORDER BY seq"
+  ).fetchall()
+  self.assertEqual(
+   [row['event_type'] for row in events],
+   ['harness_turn_started','harness_turn_failed'],
+  )
+  self.assertIn('A bounded question',events[0]['payload_json'])
+  self.assertIn('local model unavailable',events[1]['payload_json'])
+
+ def test_cockpit_filters_weak_memory_matches(self):
+  source_id=self.db.episode(
+   'Instruction boilerplate',
+   'Return only the requested answer.',
+   'project',
+   'human_source',
+  )
+
+  class FakeAdapter:
+   def generate(self,_prompt):
+    return Generation('fake-model','No weak evidence used.',1.0)
+
+  node=LanguageNode('general','Answer one bounded question.',FakeAdapter())
+  question='Zorvex blintara wuglet. Return only ORBITAL_GOAT.'
+  with patch('builtins.print'):
+   self.assertIn(
+    source_id,
+    self.db.recall(question),
+   )
+   result=Cockpit(self.db,node).turn(question)
+  self.assertEqual(result.memory_ids,())
+
+ def test_harness_enforces_local_and_input_bounds(self):
+  with self.assertRaisesRegex(ValueError,'loopback'):
+   OllamaAdapter(base_url='http://example.com:11434')
+
+  class FakeAdapter:
+   def generate(self,_prompt):
+    return Generation('fake-model','Unused.',1.0)
+
+  node=LanguageNode('general','Answer one bounded question.',FakeAdapter())
+  with self.assertRaisesRegex(ValueError,'12000'):
+   Cockpit(self.db,node).turn('x'*12001)
+  self.assertEqual(
+   self.db.db.execute(
+    "SELECT COUNT(*) FROM events WHERE event_type='harness_turn_started'"
+   ).fetchone()[0],
+   0,
+  )
+
+ def test_cockpit_caps_context_excerpt_without_changing_source(self):
+  source_body='cobalt '+'x'*2400
+  source_id=self.db.episode(
+   'Cobalt source',
+   source_body,
+   'project',
+   'human_source',
+  )
+
+  class FakeAdapter:
+   def __init__(self):
+    self.prompt=''
+
+   def generate(self,prompt):
+    self.prompt=prompt
+    return Generation('fake-model','Context bounded.',1.0)
+
+  adapter=FakeAdapter()
+  node=LanguageNode('general','Answer one bounded question.',adapter)
+  with patch('builtins.print'):
+   result=Cockpit(self.db,node).turn('cobalt')
+  source=self.db.db.execute(
+   'SELECT body FROM nodes WHERE id=?',(source_id,)
+  ).fetchone()
+  transcript=self.db.db.execute(
+   'SELECT body FROM nodes WHERE id=?',(result.episode_id,)
+  ).fetchone()['body']
+  self.assertIn('[truncated for model context]',adapter.prompt)
+  self.assertEqual(source['body'],source_body)
+  self.assertIn('[truncated for model context]',transcript)
 
 
 if __name__=='__main__':
