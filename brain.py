@@ -76,6 +76,24 @@ CREATE TABLE IF NOT EXISTS procedures (
  created_at TEXT NOT NULL,
  updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS memory_trials (
+ id TEXT PRIMARY KEY,
+ run_id TEXT NOT NULL,
+ task_id TEXT NOT NULL,
+ repetition INTEGER NOT NULL,
+ arm TEXT NOT NULL,
+ model TEXT NOT NULL,
+ question TEXT NOT NULL,
+ expected_answer TEXT NOT NULL,
+ response TEXT NOT NULL,
+ correct INTEGER NOT NULL,
+ memory_context TEXT NOT NULL,
+ retrieved_memories_json TEXT NOT NULL,
+ generation_seed INTEGER NOT NULL,
+ latency_ms REAL NOT NULL,
+ created_at TEXT NOT NULL,
+ UNIQUE(run_id,task_id,repetition,arm)
+);
 """
 
 class Brain:
@@ -235,6 +253,30 @@ class Brain:
   self.db.commit()
   print(f'Experiment {eid}: {verdict}; candidate {candidate_id} -> {verdict}.')
   return eid
+ def record_memory_trial(self,run_id,task_id,repetition,arm,model,question,
+                         expected_answer,response,correct,memory_context,
+                         retrieved_memories,generation_seed,latency_ms):
+  trial_id=ident('trial')
+  payload={
+   'run_id':run_id,'task_id':task_id,'repetition':repetition,'arm':arm,
+   'model':model,'question':question,'expected_answer':expected_answer,
+   'response':response,'correct':bool(correct),'memory_context':memory_context,
+   'retrieved_memories':retrieved_memories,'generation_seed':generation_seed,
+   'latency_ms':latency_ms,
+  }
+  self.db.execute("""
+   INSERT INTO memory_trials(
+    id,run_id,task_id,repetition,arm,model,question,expected_answer,response,
+    correct,memory_context,retrieved_memories_json,generation_seed,latency_ms,created_at
+   ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  """,(
+   trial_id,run_id,task_id,repetition,arm,model,question,expected_answer,response,
+   int(bool(correct)),memory_context,json.dumps(retrieved_memories,ensure_ascii=False),
+   generation_seed,latency_ms,now(),
+  ))
+  self.event('memory_trial_completed',trial_id,payload)
+  self.db.commit()
+  return trial_id
  def procedures(self):
   rows=self.db.execute("""
    SELECT p.id,p.name,p.body,p.status,p.success_count,p.failure_count,p.evidence_refs_json,n.domain,n.provenance
@@ -413,12 +455,14 @@ class Brain:
   semantic=self.db.execute("SELECT COUNT(*) FROM semantic_facts").fetchone()[0]
   experiments=self.db.execute("SELECT COUNT(*) FROM experiments").fetchone()[0]
   procedures=self.db.execute("SELECT COUNT(*) FROM procedures").fetchone()[0]
+  memory_trials=self.db.execute("SELECT COUNT(*) FROM memory_trials").fetchone()[0]
   procedural={}
   for r in self.db.execute('SELECT stat_key,stat_value FROM procedural_stats'):
    procedural[r['stat_key']]=json.loads(r['stat_value'])
   print(json.dumps({
   'episodes':episodes,'insights':insights,'working_items':working,
-  'semantic_facts':semantic,'experiments':experiments,'procedures':procedures,'procedural':procedural,
+  'semantic_facts':semantic,'experiments':experiments,'procedures':procedures,
+  'memory_trials':memory_trials,'procedural':procedural,
   },ensure_ascii=False,sort_keys=True))
  def benchmark(self):
   probes=[

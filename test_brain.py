@@ -1,11 +1,13 @@
 import tempfile
 import unittest
 import io
+import re
 import urllib.error
 from unittest.mock import patch
 from pathlib import Path
 
 from brain import Brain
+from memory_ablation import build_tasks, run_ablation
 from model_pilot import (
  ask_candidates,
  builtin_sum,
@@ -168,6 +170,39 @@ class BrainTests(unittest.TestCase):
   with patch('model_pilot.urllib.request.urlopen',side_effect=error), patch('model_pilot.time.sleep'):
    with self.assertRaisesRegex(RuntimeError,'Ollama HTTP 500'):
     ask_candidates()
+
+ def test_memory_ablation_task_set_is_reproducible(self):
+  self.assertEqual(build_tasks(1234),build_tasks(1234))
+  self.assertNotEqual(build_tasks(1234),build_tasks(5678))
+
+ def test_memory_ablation_records_paired_trials_and_retrieval_effect(self):
+  def answer_from_memory(model,question,memory_context,generation_seed):
+   match=re.search(r'=(CODE-\d+)\.',memory_context)
+   return (match.group(1) if match else 'UNKNOWN',1.0)
+
+  path=Path(self.tmp.name)/'ablation-ledger.sqlite'
+  with patch('memory_ablation.ask_memory_question',side_effect=answer_from_memory):
+   summary=run_ablation(str(path),repetitions=1,seed=1234)
+  ledger=Brain(str(path))
+  try:
+   rows=ledger.db.execute(
+    'SELECT arm,correct,memory_context FROM memory_trials WHERE run_id=?',
+    (summary['run_id'],),
+   ).fetchall()
+   self.assertEqual(len(rows),12)
+   self.assertEqual(summary['memory_accuracy'],1.0)
+   self.assertEqual(summary['no_memory_accuracy'],0.0)
+   self.assertEqual(summary['paired_accuracy_delta'],1.0)
+   self.assertTrue(all(row['correct'] for row in rows if row['arm']=='with_memory'))
+   self.assertTrue(all(not row['memory_context'] for row in rows if row['arm']=='without_memory'))
+   event=ledger.db.execute(
+    "SELECT COUNT(*) FROM events WHERE event_type='memory_evaluation_completed' "
+    "AND object_id=?",
+    (summary['run_id'],),
+   ).fetchone()[0]
+   self.assertEqual(event,1)
+  finally:
+   ledger.close()
 
 
 if __name__=='__main__':

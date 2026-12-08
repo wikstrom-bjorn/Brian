@@ -107,6 +107,30 @@ These insights are candidates stored in Brain when the pilot was documented. The
 not be interpreted as confirmed facts until repeated external-held-out evidence passes
 a preregistered gate.
 
+### Update: paired retrieval positive control, 2026-12-08
+
+`memory_ablation.py` now tests direct use of recalled evidence rather than asking
+whether lexical memory makes an already-optimal Python primitive faster. It creates
+six deterministic synthetic facts in an isolated in-memory Brain corpus, asks the
+same local model paired questions with and without the recalled fact, holds the Ollama
+generation seed constant within each pair, alternates arm order, and saves each trial
+to the append-only `memory_trials` ledger. The full fact/task/trial record is retained
+in a local source episode; this synthetic corpus is not mixed into normal project
+memory.
+
+Run `python3 memory_ablation.py --repetitions 3`. For run `memrun-d6091de2836d`,
+`gemma3:1b` answered 18/18 correctly with memory and 0/18 without; lexical retrieval
+selected the correct source in all 18 with-memory trials. This is the expected
+positive-control result: the harness and model can use exact retrieved facts.
+
+It is **not** evidence of improved reasoning, coding, transfer, or performance on
+natural tasks. There were only six synthetic task items, repeated three times. The
+task-cluster bootstrap interval was [1.00, 1.00] because every item had the same
+outcome; that degenerate interval does not establish population uncertainty. The
+finding is recorded as a candidate insight, not verified knowledge. Next, build a
+larger, varied held-out task set where stored procedures or facts must be applied,
+not copied verbatim, and compare retrieval methods under the same paired protocol.
+
 A first local prototype was created in `/home/bjorn/Work/Projects/Brain` using Python's standard library and SQLite. Runtime state is isolated at `data/brain.sqlite` and ignored by git.
 
 The seed stores one concise episode representing the discussion, one human seed insight, and four assistant-derived candidate insights:
@@ -148,8 +172,9 @@ Do not import the whole daemon, global workspace, limbic stack, visualization, o
 
 ## Next experiment, in order
 
-1. Repeat the memory/no-memory pilot with warm and cool runs, multiple seeds and
-   confidence intervals before interpreting a candidate or arm difference.
+1. Build a varied held-out task set requiring application of memory, not exact fact
+   copying; compare no-memory, lexical recall and one alternative retriever on the
+   same tasks with paired repetitions.
 2. Add platform isolation if independently generated code is broadened beyond the
    current AST allowlist.
 3. Build an isolated adapter to the exact Nous TDA candidate code; compare its output

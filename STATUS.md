@@ -1,5 +1,30 @@
 # Brain — status
 
+## 2026-12-08 — paired retrieval positive control
+
+Added `memory_ablation.py`, a bounded paired test using six seeded synthetic facts.
+It stores the fact corpus in a separate in-memory Brain instance, compares the same
+`gemma3:1b` questions with and without retrieved evidence, holds the generation seed
+constant within each pair, alternates arm order and records each response, retrieval
+context, correctness and latency in the local append-only `memory_trials` ledger.
+The evaluation summary and full task/trial payload are also preserved as a source
+episode; the source corpus is not mixed into the project's ordinary memory.
+
+Run `python3 memory_ablation.py --repetitions 3` to reproduce the experiment.
+Observed run `memrun-d6091de2836d`, seed `20261208`:
+
+- Brain retrieval hit: 18/18 with-memory trials.
+- Exact answer accuracy: 18/18 with memory; 0/18 without memory.
+- Paired accuracy difference: +1.00 across all six task items.
+- Task-cluster bootstrap interval: [1.00, 1.00], degenerate because every one of
+  only six synthetic tasks had the same outcome; this is not meaningful population
+  uncertainty or proof of generalization.
+
+This is a positive control for direct retrieval: when the exact answer is present in
+Brain memory, the model can use it in this test. It is not evidence that memory
+improves reasoning, coding, transfer, or real-world tasks. The finding is recorded as
+a `candidate` insight, not promoted to verified. Unit tests: 16/16 pass.
+
 ## 2026-12-08 — insights before continuing
 
 The completed two-arm pilot produced no performance claim and no reusable memory
