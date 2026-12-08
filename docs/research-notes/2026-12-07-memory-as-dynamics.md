@@ -61,6 +61,26 @@ The candidate was a lambda wrapper around Python's built-in `sum`. The pilot sto
 
 The pilot proves that local inference, experiment recording, and a fail-closed verdict can be wired together. It does not show that Brain improves model behavior, that the model can safely write code, or that a performance difference generalizes. Timing at this scale is preliminary and requires more controlled benchmarking before drawing language-performance conclusions.
 
+### Update: sandboxed code and memory-arm pilot, 2026-12-08
+
+`model_pilot.py` now asks Ollama for candidate descriptions and Python implementations,
+then applies a candidate AST policy before subprocess execution. Imports, attributes,
+async functions and calls outside the built-in allowlist are rejected. The child process
+has CPU, file-size and address-space limits and a timeout. This is fail-closed
+candidate experimentation, not a claim of OS-grade isolation.
+
+The pilot has two arms: one candidate request without recalled Brain context and one
+with lexical recall context. The arms use the same training and held-out ranges and
+the same 5% speedup gate. On 2026-12-08, `gemma3:1b` returned loop implementations in
+both arms. The no-memory implementation measured 35.802 ms against a 6.814 ms `sum`
+baseline (0.190x); the memory-context implementation measured 36.378 ms against
+6.829 ms (0.188x). Both passed training and held-out correctness and both failed the
+speedup gate, so both were recorded as discarded.
+
+The result confirms that retrieved lexical context did not make this candidate better
+and does not establish a memory benefit. It also shows that candidate generation can
+produce plausible but slow code and that external evidence dominates the model text.
+
 A first local prototype was created in `/home/bjorn/Work/Projects/Brain` using Python's standard library and SQLite. Runtime state is isolated at `data/brain.sqlite` and ignored by git.
 
 The seed stores one concise episode representing the discussion, one human seed insight, and four assistant-derived candidate insights:
@@ -93,7 +113,8 @@ Do not import the whole daemon, global workspace, limbic stack, visualization, o
 - An optional local Ollama pilot calls an LLM for candidate descriptions; the core CLI does not require an LLM.
 - It does not search the web, train model weights, or run a background computer crawl.
 - It accepts arbitrary episodes and insights through CLI commands; the seed remains a reproducible bootstrap.
-- Model-generated code is not executed by the pilot.
+- Model-generated code is executed only after AST allowlisting and only inside a
+  timeout/resource-limited subprocess. It is not OS-grade sandbox isolation.
 - It does not yet use Nous's full embedding-TDA bisociation implementation.
 - It now uses an isolated SQLite adaptation of Nous's working/episodic/semantic/procedural memory split and support-reference aggregation.
 - No improvement in memory-enabled task performance has been measured.
@@ -101,11 +122,17 @@ Do not import the whole daemon, global workspace, limbic stack, visualization, o
 
 ## Next experiment, in order
 
-1. Add a sandboxed path for evaluating independently generated implementations; do not execute model-produced code in the current pilot.
-2. Build an isolated adapter to the exact Nous TDA candidate code; compare its output with the current proxy on non-degenerate, source-backed graph data.
-3. Gather a small, cited corpus across a few domains and let the model propose insights and bisociations, all marked as hypotheses until human or external evidence reviews them.
-4. Compare a fixed base model with and without retrieved Brain memory on held-out tasks. Record whether memory changes future behavior, not just recall or graph size.
-5. Only after that, test model size or MoE as a separate variable. Do not conflate better model weights with memory-system learning.
+1. Repeat the memory/no-memory pilot with warm and cool runs, multiple seeds and
+   confidence intervals before interpreting a candidate or arm difference.
+2. Add platform isolation if independently generated code is broadened beyond the
+   current AST allowlist.
+3. Build an isolated adapter to the exact Nous TDA candidate code; compare its output
+   with the current proxy on non-degenerate, source-backed graph data.
+4. Gather a small, cited corpus across a few domains and let the model propose insights
+   and bisociations, all marked as hypotheses until human or external evidence reviews
+   them.
+5. Compare stronger base models and retrieval mechanisms on held-out tasks. Record
+   whether memory changes future behavior, not just recall or graph size.
 
 ## Artifacts
 

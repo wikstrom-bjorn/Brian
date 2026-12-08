@@ -1,5 +1,35 @@
 # Brain — status
 
+## 2026-12-08 — sandboxed model-code pilot
+
+Extended `model_pilot.py` from fixed lambda-wrapper benchmarking to a local Ollama
+candidate path with held-out controls:
+
+1. Ollama candidates are JSON hypotheses with separate provenance.
+2. Candidate code is accepted only as a single `candidate(values)` function.
+3. The AST policy rejects imports, attributes, async functions and calls outside a
+   small built-in allowlist.
+4. Accepted code runs in a separate subprocess with timeout and CPU, file-size and
+   address-space limits.
+5. The same training and held-out integer ranges are compared against built-in `sum`.
+6. Candidate generation is run once without recalled Brain context and once with
+   lexical recall context; neither arm changes the test evidence.
+
+The first two-arm run used `gemma3:1b`. Both arms produced loop-based implementations:
+without Brain memory, median candidate time was 35.802 ms versus 6.814 ms baseline
+(0.190x); with recall context, it was 36.378 ms versus 6.829 ms (0.188x). Both
+implementations passed training and held-out correctness, but both failed the 5%
+speedup gate and were recorded as `discarded`.
+
+This is an iteration of the model/candidate integration, not evidence that retrieval
+improves performance. Ollama also returned repeated/500 responses during iteration;
+generation now retries once and has bounded generation options. Candidate procedure
+text can be normalized to the isolated `candidate(values)` function when the model
+returns code there instead of the requested `code` field.
+
+Validation: 14/14 unit tests pass. The isolated pilot records source episodes,
+candidate hypotheses, experiments and discarded evidence in the local SQLite database.
+
 ## 2026-12-07 — Autonomous overnight direction
 
 Björn transferred the project for autonomous implementation and review. No Nous production graph or daemon will be accessed. The first built loop will be local and test-first:

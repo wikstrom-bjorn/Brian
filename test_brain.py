@@ -6,7 +6,14 @@ from unittest.mock import patch
 from pathlib import Path
 
 from brain import Brain
-from model_pilot import ask_candidates, builtin_sum, lambda_sum
+from model_pilot import (
+ ask_candidates,
+ builtin_sum,
+ lambda_sum,
+ evaluate_candidate,
+ validate_candidate_code,
+ extract_candidate_code,
+)
 
 
 class BrainTests(unittest.TestCase):
@@ -127,6 +134,31 @@ class BrainTests(unittest.TestCase):
  def test_local_model_pilot_candidate_preserves_behavior(self):
   values=list(range(1000))
   self.assertEqual(lambda_sum(values),builtin_sum(values))
+
+ def test_generated_candidate_validator_accepts_bounded_sum(self):
+  validate_candidate_code("def candidate(values):\n    return sum(values)\n")
+
+ def test_generated_candidate_validator_rejects_process_or_import_access(self):
+  with self.assertRaises(ValueError):
+   validate_candidate_code("import subprocess\ndef candidate(values):\n    return subprocess.run(['true'])\n")
+
+ def test_generated_candidate_extracts_first_procedure_function(self):
+  candidate=extract_candidate_code({
+   "name":"loop",
+   "procedure":"def loop_sum(values):\n    total = 0\n    for value in values:\n        total += value\n    return total\n",
+  })
+  validate_candidate_code(candidate)
+  self.assertIn("def candidate(values):",candidate)
+
+ def test_generated_candidate_runs_in_isolated_subprocess(self):
+  measured=evaluate_candidate(
+   "def candidate(values):\n    return sum(values)\n",
+   list(range(100)),
+   list(range(100,200)),
+   repeats=3,
+  )
+  self.assertTrue(measured["training_correct"])
+  self.assertTrue(measured["held_out_correct"])
 
  def test_local_model_pilot_reports_http_500(self):
   error=urllib.error.HTTPError(
