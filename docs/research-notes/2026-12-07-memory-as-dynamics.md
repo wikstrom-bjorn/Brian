@@ -81,6 +81,32 @@ The result confirms that retrieved lexical context did not make this candidate b
 and does not establish a memory benefit. It also shows that candidate generation can
 produce plausible but slow code and that external evidence dominates the model text.
 
+## Pilot insights before continuation
+
+The following insights document what is known and what remains speculative after the
+first two-arm pilot:
+
+1. **Plausibility is not evidence.** The loop candidates were valid implementations
+   and passed held-out correctness, but failed the task-level 5% speedup gate.
+2. **Memory benefit requires behavioral change.** The no-memory and recall-context
+   arms both discarded their candidates. Lexical recall did not improve held-out
+   performance in this run.
+3. **Failures are data.** Discarded experiments remain linked to their source episodes
+   and candidate text; the ledger does not erase or rewrite failed provenance.
+4. **One timing run is not a benchmark.** The observed 0.190x and 0.188x ratios need
+   repeated warm/cold trials and confidence bounds before use as model or memory
+   conclusions.
+5. **Safety must precede broader synthesis.** AST policy and subprocess limits enable
+   bounded execution, while true platform isolation remains a separate concern.
+6. **The first infrastructure objective has been reached.** Candidate generation,
+   isolated execution, held-out evidence, memory-arm comparison and discard promotion
+   now work together. The next objective is stronger experimental design, not feature
+   expansion.
+
+These insights are candidates stored in Brain when the pilot was documented. They must
+not be interpreted as confirmed facts until repeated external-held-out evidence passes
+a preregistered gate.
+
 A first local prototype was created in `/home/bjorn/Work/Projects/Brain` using Python's standard library and SQLite. Runtime state is isolated at `data/brain.sqlite` and ignored by git.
 
 The seed stores one concise episode representing the discussion, one human seed insight, and four assistant-derived candidate insights:

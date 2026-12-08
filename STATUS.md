@@ -1,5 +1,29 @@
 # Brain — status
 
+## 2026-12-08 — insights before continuing
+
+The completed two-arm pilot produced no performance claim and no reusable memory
+procedure. The following insights are hypotheses, not verified facts:
+
+- A plausible candidate can pass correctness and still fail the task, so model text
+  is never promoted by plausibility alone.
+- Memory is only useful if it changes held-out behavior. Lexical recall context
+  produced essentially the same negative result as the no-memory arm.
+- External evidence dominates candidate prose: correctness and timing determine
+  `verified` or `discarded`, while source episodes and failed attempts remain.
+- The small lexically retrieved context is insufficient evidence for a memory
+  benefit. A future evaluation needs repeated trials, controlled prompts and
+  held-out task outcomes.
+- Independent code must remain fail-closed: AST filtering and subprocess limits
+  are required even though they do not provide OS-grade isolation.
+- In the first arm comparison, `gemma3:1b` produced loop implementations that passed
+  correctness but ran at 0.190x and 0.188x of built-in `sum`; these timings are one
+  noisy pilot run, not general model-performance measurements.
+
+Decision: do not proceed to larger models, Nous adapters or broader retrieval claims
+yet. Improve the experimental design and collect repeated, comparable evidence before
+adding system complexity.
+
 ## 2026-12-08 — sandboxed model-code pilot
 
 Extended `model_pilot.py` from fixed lambda-wrapper benchmarking to a local Ollama
