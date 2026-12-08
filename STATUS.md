@@ -30,10 +30,13 @@ small ModelAdapter, Node, Tool and Cockpit boundaries; normalize model responses
 without giving models ownership of persistent knowledge. Recalled claims must retain
 provenance and uncertainty instead of being treated as authoritative by default.
 
-**Evidence boundary:** Hermes is not installed on this machine (`hermes` and
-`hermes-agent` are absent), and no Hermes process or model request was run. This is a
-static source review, not runtime reverse engineering. No Hermes code, Nous production
-graph, or daemon was modified or accessed. See
+**Evidence boundary:** a temporary pinned checkout and virtual environment were used
+for limited runtime checks. Hermes's local Ollama adapter completed a real localhost
+request, but the full agent turn was rejected before inference because the available
+model advertises 32K context and Hermes requires at least 64K. The modern CLI also
+auto-started a gateway in the temporary profile; that exact process was stopped and
+shutdown verified. No process remains running, no user Hermes profile was used, and
+no Nous production graph or daemon was accessed. See
 `docs/research-notes/2026-12-08-hermes-harness-review.md`.
 
 **Next step:** run the already-planned direct-instruction control for procedure

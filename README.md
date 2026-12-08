@@ -19,8 +19,9 @@ The current implementation is an early substrate, not the complete architecture:
 Hermes Agent is being used as a design reference for harness boundaries, not as a
 template to reproduce wholesale. A source-only review identified useful patterns in
 provider seams, tool-call validation, persist-before-side-effect ordering and memory
-lifecycles. Hermes runtime behavior has not been tested locally. The review and its
-evidence limits are documented in
+lifecycles. A local Ollama adapter request succeeded, but the full agent turn remains
+unverified because the installed model's 32K context is below Hermes's 64K minimum.
+The review and its evidence limits are documented in
 [Research Note 003](./docs/research-notes/2026-12-08-hermes-harness-review.md).
 
 ## First run

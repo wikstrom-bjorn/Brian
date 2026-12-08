@@ -1,7 +1,7 @@
 # Brain Research Note 003 — Hermes Agent as a Harness Reference
 
 **Date:** 2026-12-08
-**Status:** Static source review; runtime behavior not observed
+**Status:** Static source review plus constrained runtime spot-checks; full agent turn not observed
 **Project:** Brain
 **Target:** Nous Research Hermes Agent
 **Reviewed source revision:** [`224b75dce43c71dbe05ff3bb3ed8d6860d891b8e`](https://github.com/NousResearch/hermes-agent/commit/224b75dce43c71dbe05ff3bb3ed8d6860d891b8e)
@@ -19,12 +19,51 @@ memory, skills, scheduling and subagents. The source review followed the model-c
 initialization, conversation loop, tool round, tool executor, memory-provider
 interface and transcript-persistence modules.
 
-Hermes is **not installed** in the local environment: neither `hermes` nor
-`hermes-agent` is on `PATH`, and the REA check found no Hermes client registration.
-No Hermes process was launched, no model request was made, and no runtime behavior
-was captured. The observations below are source-code facts, not claims about observed
-execution. No Hermes files were changed, and no Nous production graph or daemon was
-read or written.
+Hermes was not installed before this review: neither `hermes` nor `hermes-agent` was
+on `PATH`, and the REA check found no Hermes client registration. With approval, the
+pinned checkout and its Python dependencies were installed under `/tmp` in an isolated
+virtual environment and temporary `HERMES_HOME`; no system-wide installation was
+made.
+
+One invocation through the modern `hermes` CLI unexpectedly auto-started a gateway
+inside that temporary home and installed its default plugins there. The run did not
+reach inference because the test toolset name was invalid. The specific gateway
+process was stopped, its supervisor exited, and shutdown was confirmed in its log.
+No gateway remains running. This side effect is recorded because it affects how a
+future runtime test must be launched.
+
+A separate direct `hermes-agent` run initialized with the valid, empty `bot_room`
+toolset (zero tools) but was rejected before making a model request: Hermes requires a
+64K context window and the installed local Ollama model advertises 32K. We did not
+override this limit or fetch another model. A narrower call through Hermes's Ollama
+provider adapter to `127.0.0.1` did succeed and returned the requested text. This
+proves that this adapter path can route and normalize a local response; it does not
+verify the full conversation loop, memory lifecycle or tool execution.
+
+No Hermes source was modified, no user Hermes profile was used, and no Nous production
+graph or daemon was read or written.
+
+## Runtime spot-checks
+
+- **Modern CLI side effect:** `hermes --safe-mode ... -z ...` initialized the
+  temporary profile, started a gateway with a 600-second idle-exit policy, and
+  attempted session creation. The unsupported toolset caused `invalid_params`.
+  The gateway process was terminated with SIGTERM and its shutdown log confirmed
+  teardown. Use the direct runner for any future one-shot test that must not start a
+  gateway; verify the process table afterward.
+- **Full agent limit:** the direct runner accepted the local Ollama provider and
+  reported no tools for `bot_room`, then failed initialization because the server
+  reports a 32,768-token window while Hermes enforces a 64,000-token minimum. No
+  model request was made by this run.
+- **Provider adapter:** `agent.auxiliary_client.resolve_provider_client` created an
+  Ollama-compatible OpenAI client pointed at `http://127.0.0.1:11434/v1`. A text-only
+  request returned exactly `BRAIN_RUNTIME_OK` (19 prompt tokens, 8 completion
+  tokens). This was a real local inference request, not a mock, but it bypassed the
+  main Hermes turn controller.
+
+The only runtime behavior observed directly is therefore adapter-level routing and
+response handling, plus startup/initialization behavior. Memory provider hooks,
+conversation-loop retries and actual tool side effects remain unobserved.
 
 ## Source observations
 
