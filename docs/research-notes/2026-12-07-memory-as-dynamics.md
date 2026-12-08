@@ -157,6 +157,34 @@ Useful components to study or adapt in isolation:
 
 Do not import the whole daemon, global workspace, limbic stack, visualization, or production graph into the first experiment. The Nous results ledger currently reports no complete, independently scored run establishing a general improvement over a bare model. The new project must test behavioral change rather than infer success from graph growth.
 
+### Update: procedure-application transfer test, 2026-12-08
+
+`memory_transfer.py` compares three arms on held-out inputs governed by three
+synthetic rules: no memory, current lexical recall, and exact procedure-key lookup.
+The isolated corpus stores rule descriptions only, not the nine input cases or
+answers. Each case was asked three times per arm with the same model seed across each
+task/repetition triplet (81 calls total).
+
+In run `transfer-e17710d3abd9`, both retrieval methods found the relevant procedure
+in 27/27 trials, but exact task accuracy was 0/27 in all three arms. Inspection showed
+the model often copied inputs unchanged; for the reverse-sort rule, it returned
+alphabetical rather than reverse-alphabetical order. Thus the procedure text was
+retrieved but was not reliably applied by this model in this prompt setup. Paired
+task differences were all zero, so the bootstrap interval was degenerate and gives
+no useful generalization estimate.
+
+This is a negative result for the tested `gemma3:1b` setup and small synthetic set,
+not a broad claim about memory. A script bug initially created an overconfident
+positive insight label regardless of the actual score. That candidate was rejected
+through append-only feedback, a neutral result candidate was recorded, and future
+runs use outcome-neutral wording.
+
+The next experiment should add a direct-instruction positive control: give the same
+rule explicitly as part of the task, then compare it with retrieval-provided
+instructions and no rule. This distinguishes failure to follow a procedure from
+failure to retrieve it. Do not expand the memory architecture until this control
+works.
+
 ## Limits and non-claims
 
 - This is a one-shot CLI prototype, not a continuously running agent.
@@ -167,14 +195,15 @@ Do not import the whole daemon, global workspace, limbic stack, visualization, o
   timeout/resource-limited subprocess. It is not OS-grade sandbox isolation.
 - It does not yet use Nous's full embedding-TDA bisociation implementation.
 - It now uses an isolated SQLite adaptation of Nous's working/episodic/semantic/procedural memory split and support-reference aggregation.
-- No improvement in memory-enabled task performance has been measured.
+- No general improvement in memory-enabled task performance has been measured; the
+  positive synthetic fact-retrieval control is not evidence of reasoning or transfer.
 - No MoE checkpoint was downloaded. MoE active-parameter count does not by itself determine the memory required for model weights; model choice should follow an isolated hardware and baseline evaluation.
 
 ## Next experiment, in order
 
-1. Build a varied held-out task set requiring application of memory, not exact fact
-   copying; compare no-memory, lexical recall and one alternative retriever on the
-   same tasks with paired repetitions.
+1. Add a direct-instruction positive control for the procedure-transfer test; compare
+   explicit rule instructions, lexical recall, keyed lookup and no-memory conditions.
+   Keep the same held-out inputs, paired seeds and exact scoring.
 2. Add platform isolation if independently generated code is broadened beyond the
    current AST allowlist.
 3. Build an isolated adapter to the exact Nous TDA candidate code; compare its output

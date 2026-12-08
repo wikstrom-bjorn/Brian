@@ -17,6 +17,7 @@ python3 brain.py --db ./data/brain.sqlite experiment --episode ep-ID --candidate
 python3 brain.py --db ./data/brain.sqlite procedures
 python3 model_pilot.py
 python3 memory_ablation.py --repetitions 3
+python3 memory_transfer.py --repetitions 3
 ```
 
 Python standard library only. SQLite is the local ledger. The first cycle compares simple H0/H1 graph-profile proxies and records candidate domain pairs; it cannot confirm its own hypotheses. These proxies are deliberately marked as such and are not the full Nous embedding-TDA pipeline. Brain is not a trained model. The optional `model_pilot.py` calls a local Ollama model to generate candidate text and bounded Python implementations. Generated code is AST-filtered and executed only in a timeout/resource-limited subprocess.
@@ -43,6 +44,8 @@ The local model pilot requires Ollama running at `http://127.0.0.1:11434` with `
 
 `memory_ablation.py` runs a separate, bounded retrieval positive control: six seeded synthetic facts, paired answers with/without retrieved memory, and configurable repetitions. It stores each trial and an aggregate source episode in the local Brain ledger. This checks direct recall use only; it is not a general memory or reasoning benchmark.
 
+`memory_transfer.py` tests whether retrieved procedural rules can be applied to new synthetic inputs, comparing no memory, lexical recall, and exact keyed procedure lookup. The rules are stored in an isolated in-memory corpus; held-out inputs are not. One three-repeat run retrieved the rules in 27/27 trials but `gemma3:1b` achieved 0/27 exact task accuracy in every arm. Treat this as a bounded negative result about the tested prompt/model/task setup, not a general memory conclusion.
+
 ## Current experiment boundary
 
 The seed stores a concise representation of the 2026-12-07 discussion as one episode, then creates one human seed insight and four assistant-derived candidates. Candidate status is not truth. The first cycle has too little material to produce a meaningful synthesis.
@@ -50,3 +53,5 @@ The seed stores a concise representation of the 2026-12-07 discussion as one epi
 The code-generation pilot evaluates independently described implementations after AST and subprocess controls. In the first run, `gemma3:1b` produced loop implementations in both arms. Both passed correctness and both failed the 5% held-out speedup gate; the no-memory arm measured 0.190x and the with-memory arm 0.188x of built-in `sum`. Both candidates were discarded.
 
 The separate paired retrieval positive control retrieved all six seeded facts. Across three repetitions, exact answers were correct in 18/18 with-memory trials and 0/18 without-memory trials. This verifies direct retrieval on synthetic facts only; it does not demonstrate transfer or improved reasoning. The task-cluster interval was degenerate with six items and must not be interpreted as generalization.
+
+The follow-up procedure-transfer test retrieved rules successfully through both lexical and keyed lookup (27/27 each), but all three arms scored 0/27 on exact new-input transformations. The model was not reliably applying the rule it had been given. The next work should isolate instruction-following/application from retrieval, rather than adding memory layers.

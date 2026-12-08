@@ -1,5 +1,34 @@
 # Brain — status
 
+## 2026-12-08 — procedure application transfer test
+
+Added `memory_transfer.py` to compare three arms on new inputs governed by stored,
+synthetic procedures: no memory, current lexical recall, and exact keyed lookup from
+the procedural table. The isolated corpus contains three rules only; none of the nine
+held-out input cases or their answers are stored. Each question was run three times
+per arm with identical generation seeds within each task/repetition pair (81 model
+calls total).
+
+Run `python3 memory_transfer.py --repetitions 3`. For run `transfer-e17710d3abd9`:
+
+- Retrieval succeeded in 27/27 lexical and 27/27 keyed-procedure trials.
+- Exact task accuracy was 0/27 without memory, 0/27 with lexical recall, and 0/27
+  with keyed procedure retrieval.
+- Both memory arms tied the no-memory arm on all nine held-out cases. The task-cluster
+  bootstrap intervals were degenerate at zero and provide no useful uncertainty
+  estimate here.
+- Sampled outputs show the model often copied inputs rather than applying the
+  procedure; for reverse sorting it returned alphabetical rather than reverse
+  alphabetical order.
+
+Interpretation: retrieval quality was not the failure point in this run; the model
+did not reliably execute the retrieved procedure. This is a bounded negative result
+for one small model and synthetic task set, not evidence that memory never helps.
+The benchmark script initially generated an overconfidently positive insight label
+regardless of outcome. That node was rejected with an append-only feedback event, a
+neutral candidate result was recorded, and the script now uses outcome-neutral
+wording. Validation after the harness was added: 17/17 unit tests pass.
+
 ## 2026-12-08 — paired retrieval positive control
 
 Added `memory_ablation.py`, a bounded paired test using six seeded synthetic facts.

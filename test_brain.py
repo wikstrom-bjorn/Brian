@@ -8,6 +8,7 @@ from pathlib import Path
 
 from brain import Brain
 from memory_ablation import build_tasks, run_ablation
+from memory_transfer import build_tasks as build_transfer_tasks, run_transfer
 from model_pilot import (
  ask_candidates,
  builtin_sum,
@@ -194,6 +195,42 @@ class BrainTests(unittest.TestCase):
    self.assertEqual(summary['no_memory_accuracy'],0.0)
    self.assertEqual(summary['paired_accuracy_delta'],1.0)
    self.assertTrue(all(row['correct'] for row in rows if row['arm']=='with_memory'))
+   self.assertTrue(all(not row['memory_context'] for row in rows if row['arm']=='without_memory'))
+   event=ledger.db.execute(
+    "SELECT COUNT(*) FROM events WHERE event_type='memory_evaluation_completed' "
+    "AND object_id=?",
+    (summary['run_id'],),
+   ).fetchone()[0]
+   self.assertEqual(event,1)
+  finally:
+   ledger.close()
+
+ def test_memory_transfer_compares_lexical_and_keyed_procedures(self):
+  seed=12345
+  expected_by_question={
+   task['question']:task['expected'] for task in build_transfer_tasks(seed)
+  }
+
+  def apply_if_rule_retrieved(model,question,memory_context,generation_seed):
+   if memory_context:
+    return expected_by_question[question],1.0
+   return 'UNKNOWN',1.0
+
+  path=Path(self.tmp.name)/'transfer-ledger.sqlite'
+  with patch('memory_transfer.ask_memory_question',side_effect=apply_if_rule_retrieved):
+   summary=run_transfer(str(path),repetitions=1,seed=seed)
+  ledger=Brain(str(path))
+  try:
+   rows=ledger.db.execute(
+    'SELECT arm,correct,memory_context FROM memory_trials WHERE run_id=?',
+    (summary['run_id'],),
+   ).fetchall()
+   self.assertEqual(len(rows),27)
+   self.assertEqual(summary['accuracy']['without_memory'],0.0)
+   self.assertEqual(summary['accuracy']['lexical_recall'],1.0)
+   self.assertEqual(summary['accuracy']['keyed_procedure'],1.0)
+   self.assertEqual(summary['retrieval_hit_rate']['lexical_recall'],1.0)
+   self.assertEqual(summary['retrieval_hit_rate']['keyed_procedure'],1.0)
    self.assertTrue(all(not row['memory_context'] for row in rows if row['arm']=='without_memory'))
    event=ledger.db.execute(
     "SELECT COUNT(*) FROM events WHERE event_type='memory_evaluation_completed' "
