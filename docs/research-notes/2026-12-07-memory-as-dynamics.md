@@ -53,6 +53,14 @@ These papers motivate mechanisms and evaluation questions; they do not show that
 
 ## What was implemented and run
 
+### Update: local model and experiment loop, 2026-12-08
+
+Brain now includes an Ollama adapter in `model_pilot.py` and an experiment ledger that records test results, metrics, and a `verified`/`discarded` verdict. The local `gemma3:1b` model was called successfully. It returned one candidate despite being asked for two.
+
+The candidate was a lambda wrapper around Python's built-in `sum`. The pilot stores the model's candidate text but does **not** execute model-generated code. It compares a fixed lambda-wrapper implementation against `sum` on held-out integer lists. One recorded run measured median 6.966 ms for `sum` and 7.017 ms for the wrapper (0.993x); correctness passed, but the 5% speedup threshold failed. Brain marked the candidate `discarded`, not as a reusable procedure. Subsequent runs produced similar non-improvements.
+
+The pilot proves that local inference, experiment recording, and a fail-closed verdict can be wired together. It does not show that Brain improves model behavior, that the model can safely write code, or that a performance difference generalizes. Timing at this scale is preliminary and requires more controlled benchmarking before drawing language-performance conclusions.
+
 A first local prototype was created in `/home/bjorn/Work/Projects/Brain` using Python's standard library and SQLite. Runtime state is isolated at `data/brain.sqlite` and ignored by git.
 
 The seed stores one concise episode representing the discussion, one human seed insight, and four assistant-derived candidate insights:
@@ -82,19 +90,21 @@ Do not import the whole daemon, global workspace, limbic stack, visualization, o
 ## Limits and non-claims
 
 - This is a one-shot CLI prototype, not a continuously running agent.
-- It does not search the web, call an LLM, train model weights, or run a background computer crawl.
-- It does not yet accept arbitrary new episodes or insights through a general ingestion command; the current seed is a fixed bootstrap.
+- An optional local Ollama pilot calls an LLM for candidate descriptions; the core CLI does not require an LLM.
+- It does not search the web, train model weights, or run a background computer crawl.
+- It accepts arbitrary episodes and insights through CLI commands; the seed remains a reproducible bootstrap.
+- Model-generated code is not executed by the pilot.
 - It does not yet use Nous's full embedding-TDA bisociation implementation.
 - It now uses an isolated SQLite adaptation of Nous's working/episodic/semantic/procedural memory split and support-reference aggregation.
-- No improvement in memory, reasoning, or task performance has been measured.
+- No improvement in memory-enabled task performance has been measured.
 - No MoE checkpoint was downloaded. MoE active-parameter count does not by itself determine the memory required for model weights; model choice should follow an isolated hardware and baseline evaluation.
 
 ## Next experiment, in order
 
-1. Add general episode/insight ingestion and event-linked correction while keeping the source episode immutable.
+1. Add a sandboxed path for evaluating independently generated implementations; do not execute model-produced code in the current pilot.
 2. Build an isolated adapter to the exact Nous TDA candidate code; compare its output with the current proxy on non-degenerate, source-backed graph data.
 3. Gather a small, cited corpus across a few domains and let the model propose insights and bisociations, all marked as hypotheses until human or external evidence reviews them.
-4. Compare a fixed base model with and without the developed memory on held-out tasks. Record whether the memory changes future behavior, not just recall or graph size.
+4. Compare a fixed base model with and without retrieved Brain memory on held-out tasks. Record whether memory changes future behavior, not just recall or graph size.
 5. Only after that, test model size or MoE as a separate variable. Do not conflate better model weights with memory-system learning.
 
 ## Artifacts

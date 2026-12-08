@@ -36,13 +36,17 @@ Isolated benchmark against 2 million training values and a 2 million held-out ra
 
 Brain consequently recorded the candidate as `discarded`, not as a reusable procedure. This is the intended first negative local-model result: candidate generation can be wrong and test evidence must dominate prose.
 
-Added `model_pilot.py` as a standard-library Ollama integration. It asks for JSON candidates, runs a correctness and held-out timing gate, writes a Brain experiment, and may promote or discard the candidate. Validation: 9/9 tests pass.
+Added `model_pilot.py` as a standard-library Ollama integration. It asks for JSON candidate descriptions and records them as hypotheses. Important boundary: generated code is not executed; the tested implementation is a fixed lambda wrapper around built-in `sum`. Validation after the error-handling test was added: 10/10 tests pass.
 
 ## 2026-12-08 — Ollama HTTP 500 stabilization
 
 A prior pilot run reported `HTTPError: HTTP Error 500: Internal Server Error`. The server was subsequently available and `model_pilot.py` completed successfully with a correctly discarded candidate.
 
 The integration now retries once and raises a descriptive runtime error containing the model name and Ollama HTTP status/body instead of only exposing urllib traceback text. The 500 case has a focused unit test. Validation: 10/10 tests pass.
+
+## 2026-12-08 — documentation audit
+
+Updated README and Research Note 001 to reflect the local Ollama integration, current 10-test suite, and the key pilot limitation: model-produced code is stored as candidate text but is not executed. The benchmark only tests a fixed lambda wrapper against `sum`; it does not demonstrate autonomous code synthesis or that memory improves a downstream task.
 
 ## 2026-12-07 — GitHub remote integration
 

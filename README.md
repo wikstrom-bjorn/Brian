@@ -18,7 +18,7 @@ python3 brain.py --db ./data/brain.sqlite procedures
 python3 model_pilot.py
 ```
 
-Python standard library only. SQLite is the local ledger. The first cycle compares simple H0/H1 graph-profile proxies and records candidate domain pairs; it cannot confirm its own hypotheses. These proxies are deliberately marked as such and are not the full Nous embedding-TDA pipeline. The prototype is not a trained model and does not yet invoke an LLM.
+Python standard library only. SQLite is the local ledger. The first cycle compares simple H0/H1 graph-profile proxies and records candidate domain pairs; it cannot confirm its own hypotheses. These proxies are deliberately marked as such and are not the full Nous embedding-TDA pipeline. Brain is not a trained model. The optional `model_pilot.py` calls a local Ollama model to generate candidate text; generated code is not executed.
 
 General episode and candidate insight ingestion is now available. `recall` uses bounded lexical overlap and is a baseline retriever, not a semantic memory system. `consolidate` creates hypotheses only when at least two episodes share a domain and recurring terms; it never rewrites source episodes. `benchmark` records a small retrieval probe count for the current database.
 
@@ -38,6 +38,8 @@ Run the first regression suite with:
 python3 -m unittest -v test_brain.py
 ```
 
+The local model pilot requires Ollama running at `http://127.0.0.1:11434` with `gemma3:1b` installed. It records model-generated candidate text, tests a fixed lambda-wrapper example against built-in `sum`, and records the result. It does **not** execute code returned by the model, so this pilot tests candidate generation and Brain's evidence ledger—not autonomous code generation or a general memory benefit.
+
 ## Current experiment boundary
 
-The seed stores a concise representation of the 2026-12-07 discussion as one episode, then creates one human seed insight and four assistant-derived candidates. Candidate status is not truth. The first cycle has too little material to produce a meaningful synthesis. Next: connect an isolated adapter to Nous's TDA/bisociation code and add explicit human/model feedback events before running a longer research cycle.
+The seed stores a concise representation of the 2026-12-07 discussion as one episode, then creates one human seed insight and four assistant-derived candidates. Candidate status is not truth. The first cycle has too little material to produce a meaningful synthesis. The initial local model pilot discarded a lambda-wrapper candidate after it failed the 5% speedup gate, despite passing correctness. Next: safely evaluate independently generated implementations in a sandbox, then test whether retrieved Brain memories improve held-out task performance.
