@@ -15,6 +15,34 @@ competition, executive arbitration, full TDA/bisociation and robust model adapte
 remain unimplemented. Build and evaluate those capabilities incrementally; don't add
 them until the current retrieval/application failure modes are distinguished.
 
+## 2026-12-08 — Hermes Agent harness source review
+
+Reviewed the public Hermes Agent source at commit
+`224b75dce43c71dbe05ff3bb3ed8d6860d891b8e`. The source shows a mature agent harness:
+provider-specific model client setup, a stateful turn loop, validated tool rounds,
+durable session transcripts, and a lifecycle interface for memory providers. Tool-call
+records are persisted before tools with side effects run. Memory recall and turn-sync
+are provider hooks, with bounded asynchronous work and egress redaction.
+
+Design inference for Brain: borrow these seams and durability rules, not Hermes's
+product-scale surface. Keep Brain's Field as the source-backed SQLite ledger; define
+small ModelAdapter, Node, Tool and Cockpit boundaries; normalize model responses
+without giving models ownership of persistent knowledge. Recalled claims must retain
+provenance and uncertainty instead of being treated as authoritative by default.
+
+**Evidence boundary:** Hermes is not installed on this machine (`hermes` and
+`hermes-agent` are absent), and no Hermes process or model request was run. This is a
+static source review, not runtime reverse engineering. No Hermes code, Nous production
+graph, or daemon was modified or accessed. See
+`docs/research-notes/2026-12-08-hermes-harness-review.md`.
+
+**Next step:** run the already-planned direct-instruction control for procedure
+application. Once that separates model instruction-following from retrieval failure,
+build one small vertical slice around the existing local Ollama path: one adapter, one
+Node, one bounded Cockpit turn, and append-only Field events. Do not copy Hermes's
+provider catalog, gateway, plugin ecosystem, or background services into this first
+slice.
+
 ## 2026-12-08 — procedure application transfer test
 
 Added `memory_transfer.py` to compare three arms on new inputs governed by stored,

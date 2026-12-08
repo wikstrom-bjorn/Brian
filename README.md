@@ -16,6 +16,13 @@ LLMs connect through adapters and may provide language understanding or generati
 
 The current implementation is an early substrate, not the complete architecture: it has a local SQLite event/insight graph, lexical recall, basic memory ledgers and local-model experiments. It does **not** yet implement FNC specialist competition, a Cockpit/global-workspace controller, or the full embedding-TDA/bisociation system. Recent synthetic tests show exact fact retrieval but not successful application of retrieved procedures; the next experiment is a direct-instruction control before expanding the architecture.
 
+Hermes Agent is being used as a design reference for harness boundaries, not as a
+template to reproduce wholesale. A source-only review identified useful patterns in
+provider seams, tool-call validation, persist-before-side-effect ordering and memory
+lifecycles. Hermes runtime behavior has not been tested locally. The review and its
+evidence limits are documented in
+[Research Note 003](./docs/research-notes/2026-12-08-hermes-harness-review.md).
+
 ## First run
 
 ```sh
