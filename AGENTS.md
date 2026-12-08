@@ -1,6 +1,7 @@
 # Brain project rules
 
 - Read `STATUS.md` first; update it before ending a changed session.
+- Use `ROADMAP.md` as the canonical multi-session plan; read it after `STATUS.md` and keep one next milestone current.
 - Keep the experiment local and isolated. Never read or write Nous's production graph.
 - Preserve source episodes and event history; feedback changes current status but never erases provenance.
 - Mark model-generated claims and bisociation as hypotheses until independently supported.

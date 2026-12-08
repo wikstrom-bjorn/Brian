@@ -179,11 +179,13 @@ positive insight label regardless of the actual score. That candidate was reject
 through append-only feedback, a neutral result candidate was recorded, and future
 runs use outcome-neutral wording.
 
-The next experiment should add a direct-instruction positive control: give the same
-rule explicitly as part of the task, then compare it with retrieval-provided
-instructions and no rule. This distinguishes failure to follow a procedure from
-failure to retrieve it. Do not expand the memory architecture until this control
-works.
+The planned direct-instruction control was subsequently run in
+`transfer-555f3f4df7ce`: `gemma3:1b` scored 0/9 in all four arms, including the arm
+with the rule stated directly. Lexical and keyed retrieval each found the rule in
+9/9 trials. This result does not isolate a retrieval defect or establish a general
+model limitation; it is bounded to this model and synthetic task set. The current
+next experiment is the retrieval/procedure measurement milestone in `ROADMAP.md`,
+not architecture expansion.
 
 ## Limits and non-claims
 
@@ -199,20 +201,13 @@ works.
   positive synthetic fact-retrieval control is not evidence of reasoning or transfer.
 - No MoE checkpoint was downloaded. MoE active-parameter count does not by itself determine the memory required for model weights; model choice should follow an isolated hardware and baseline evaluation.
 
-## Next experiment, in order
+## Current next milestone
 
-1. Add a direct-instruction positive control for the procedure-transfer test; compare
-   explicit rule instructions, lexical recall, keyed lookup and no-memory conditions.
-   Keep the same held-out inputs, paired seeds and exact scoring.
-2. Add platform isolation if independently generated code is broadened beyond the
-   current AST allowlist.
-3. Build an isolated adapter to the exact Nous TDA candidate code; compare its output
-   with the current proxy on non-degenerate, source-backed graph data.
-4. Gather a small, cited corpus across a few domains and let the model propose insights
-   and bisociations, all marked as hypotheses until human or external evidence reviews
-   them.
-5. Compare stronger base models and retrieval mechanisms on held-out tasks. Record
-   whether memory changes future behavior, not just recall or graph size.
+Follow `ROADMAP.md` as the canonical prioritized sequence. Its current next
+milestone is to measure retrieval relevance and procedure application separately
+with labeled queries, held-out tasks, and repeated paired trials. Later work on
+platform isolation, Nous TDA/bisociation, broader corpora, or other models remains
+gated by the roadmap's entry criteria and explicit project constraints.
 
 ## Artifacts
 

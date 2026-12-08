@@ -15,6 +15,10 @@ one-turn harness. A provider-neutral adapter contract currently has one loopback
 Ollama implementation; specialist competition, executive arbitration, additional
 providers and full TDA/bisociation remain unimplemented.
 
+The canonical long-term sequence and cross-model handoff protocol are in
+`ROADMAP.md`. Its current next milestone is retrieval/procedure measurement, not
+adding more model or brain-region components.
+
 ## 2026-12-08 — Hermes Agent harness source review
 
 Reviewed the public Hermes Agent source at commit

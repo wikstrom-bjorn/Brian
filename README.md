@@ -4,6 +4,9 @@ Brain is a local, model-independent research harness for building and testing a 
 
 The biological terms are functional design inspirations, not claims that Brain reproduces brain anatomy. The LLM is not assumed to be the whole cognitive system: Brain owns persistent state, evidence, evaluation and continuity across models and sessions. Model-generated ideas remain hypotheses until independently supported.
 
+The long-term phases, evidence gates and model-to-model handoff protocol are in the
+[project roadmap](./ROADMAP.md).
+
 ## Architectural goal and current boundary
 
 The intended Field–Node–Cockpit architecture has three roles:
